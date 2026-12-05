@@ -3,6 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111827">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>PDF Studio — Local PDF Editor</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
@@ -123,6 +127,32 @@ main{flex:1;display:flex;min-height:0}
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const $ = id => document.getElementById(id);
 const FONTS = { Helvetica: 'Helvetica, Arial, sans-serif', TimesRoman: '"Times New Roman", Times, serif', Courier: '"Courier New", monospace' };
+/* Google fonts (loaded on demand from jsDelivr/Fontsource) + auto-matching patterns */
+const GF = {
+  'inter': { l: 'Inter', m: /^inter(?!n)/ }, 'lato': { l: 'Lato', m: /lato/ }, 'poppins': { l: 'Poppins', m: /poppins/ },
+  'montserrat': { l: 'Montserrat', m: /montserrat/ }, 'raleway': { l: 'Raleway', m: /raleway/ }, 'dm-sans': { l: 'DM Sans', m: /dmsans/ },
+  'playfair-display': { l: 'Playfair Display', m: /playfair/, s: 1 }, 'merriweather': { l: 'Merriweather', m: /merriweather/, s: 1 },
+  'oswald': { l: 'Oswald', m: /oswald/ }, 'roboto': { l: 'Roboto', m: /^roboto(?!mono|slab)/ }, 'open-sans': { l: 'Open Sans', m: /opensans/ },
+  'source-sans-3': { l: 'Source Sans', m: /sourcesans/ }, 'carlito': { l: 'Carlito (Calibri look-alike)', m: /calibri|carlito/ },
+  'caladea': { l: 'Caladea (Cambria look-alike)', m: /cambria|caladea/, s: 1 }
+};
+for (const [id, g] of Object.entries(GF)) { g.p = id; FONTS['g:' + id] = `"GF_${id}", ${g.s ? 'serif' : 'sans-serif'}`; }
+const GFC = {}, GFL = new Set();
+function gfVariant(id, b, i) {
+  const k = id + (b ? 1 : 0) + (i ? 1 : 0); if (GFC[k]) return GFC[k];
+  return GFC[k] = (async () => {
+    for (const [bb, ii] of [[b, i], [b, false], [false, i], [false, false]]) {
+      try {
+        const r = await fetch(`https://cdn.jsdelivr.net/npm/@fontsource/${id}/files/${id}-latin-${bb ? 700 : 400}-${ii ? 'italic' : 'normal'}.woff`);
+        if (!r.ok) continue;
+        const buf = await r.arrayBuffer(), ff = new FontFace('GF_' + id, buf.slice(0), { weight: b ? '700' : '400', style: i ? 'italic' : 'normal' });
+        await ff.load(); document.fonts.add(ff); return new Uint8Array(buf);
+      } catch {}
+    }
+    delete GFC[k]; throw new Error('font load failed');
+  })();
+}
+
 const HINTS = {
   select: 'Click an item to move, resize or format it. Double-click text to edit it.',
   edit: 'Click any highlighted line of the PDF to replace its text.',
@@ -226,6 +256,8 @@ function fontInfo(page, name, styles) {
   try { if (page.commonObjs.has(name)) { const f = page.commonObjs.get(name); n = f.name || ''; b = !!f.bold; i = !!f.italic; } } catch {}
   n = n.replace(/^[A-Z]{6}\+/, '') || ((styles[name] || {}).fontFamily || '');
   b = b || /bold|black|heavy|semibold|demi/i.test(n); i = i || /italic|oblique/i.test(n);
+  const key = n.toLowerCase().replace(/[^a-z]/g, '');
+  for (const [id, g] of Object.entries(GF)) if (g.m.test(key)) return { font: 'g:' + id, bold: b, italic: i };
   const font = /courier|mono|consol|typewriter/i.test(n) ? 'Courier' : (/times|serif|georgia|garamond|minion|palatino|cambria|roman/i.test(n) && !/sans/i.test(n)) ? 'TimesRoman' : 'Helvetica';
   return { font, bold: b, italic: i };
 }
@@ -273,6 +305,7 @@ function replaceText(b) {
   const c = sample(b);
   const it = { id: uid('t'), type: 'text', srcId: b.id, src: { x: b.x, y: b.y, w: b.w, h: b.h }, x: b.x, y: b.y, w: b.w + 6, h: b.h, text: b.text, font: b.font, fs: Math.max(6, Math.round(b.fs * 10) / 10), bold: b.bold, italic: b.italic, nowrap: true, color: c.text, bg: c.bg, bgOn: false, editing: true };
   edits().push(it); S.sel = it.id; eraseSource(it); boxes(); overlays(); ui();
+  if (b.font[0] === 'g') toast('Matched font: ' + GF[b.font.slice(2)].l);
 }
 
 /* ---------- overlays ---------- */
@@ -284,6 +317,10 @@ function overlays() {
     Object.assign(e.style, { left: it.x * s + 'px', top: it.y * s + 'px', width: it.w * s + 'px', height: it.h * s + 'px' });
     if (it.type === 'text') {
       Object.assign(e.style, { fontFamily: FONTS[it.font], fontSize: it.fs * s + 'px', fontWeight: it.bold ? 700 : 400, fontStyle: it.italic ? 'italic' : 'normal', color: it.color, background: it.bgOn ? it.bg : 'transparent' });
+      if (it.font[0] === 'g') {
+        const k = it.font + it.bold + it.italic;
+        if (!GFL.has(k)) { GFL.add(k); gfVariant(it.font.slice(2), it.bold, it.italic).then(() => overlays()).catch(() => toast('Could not load that font — check your internet connection.', 'error')); }
+      }
       const t = document.createElement('div'); t.className = 'tx'; t.textContent = it.text; if (it.nowrap) t.style.whiteSpace = 'pre'; e.appendChild(t);
       if (it.editing) wireEditor(it, e, t);
       else e.ondblclick = ev => { ev.stopPropagation(); startEdit(it); };
@@ -420,7 +457,7 @@ function dup() {
 
 /* ---------- custom fonts ---------- */
 function refreshFontOptions() {
-  const sel = $('fFont'); sel.innerHTML = '<option value="Helvetica">Helvetica</option><option value="TimesRoman">Times</option><option value="Courier">Courier</option>';
+  const sel = $('fFont'); sel.innerHTML = '<optgroup label="Built-in"><option value="Helvetica">Helvetica</option><option value="TimesRoman">Times</option><option value="Courier">Courier</option></optgroup><optgroup label="Google fonts">' + Object.entries(GF).map(([id, g]) => `<option value="g:${id}">${g.l}</option>`).join('') + '</optgroup>';
   for (const [id, f] of Object.entries(S.fonts)) { const o = document.createElement('option'); o.value = 'c:' + id; o.textContent = f.name; sel.appendChild(o); }
 }
 async function addFont(file) {
@@ -533,6 +570,7 @@ async function exportPdf() {
     const L = PDFLib, doc = await L.PDFDocument.load(S.bytes, { ignoreEncryption: true }), cache = {};
     const names = { Helvetica: ['Helvetica', 'HelveticaBold', 'HelveticaOblique', 'HelveticaBoldOblique'], TimesRoman: ['TimesRoman', 'TimesRomanBold', 'TimesRomanItalic', 'TimesRomanBoldItalic'], Courier: ['Courier', 'CourierBold', 'CourierOblique', 'CourierBoldOblique'] };
     const getFont = async (f, b, i) => {
+      if (f[0] === 'g') { const k = f + b + i; if (!cache[k]) { if (typeof fontkit === 'undefined') throw new Error('fontkit missing'); doc.registerFontkit(fontkit); cache[k] = await doc.embedFont(await gfVariant(f.slice(2), b, i), { subset: true }); } return cache[k]; }
       if (f[0] === 'c') { if (!cache[f]) { if (typeof fontkit === 'undefined') throw new Error('fontkit missing'); doc.registerFontkit(fontkit); cache[f] = await doc.embedFont(S.fonts[f.slice(2)].bytes, { subset: true }); } return cache[f]; }
       const k = f + b + i; return cache[k] ||= await doc.embedFont(L.StandardFonts[names[f][(b ? 1 : 0) + (i ? 2 : 0)]]);
     };
@@ -546,7 +584,7 @@ async function exportPdf() {
         if (it.type === 'mask') page.drawRectangle({ x: it.x, y: H - it.y - it.h, width: it.w, height: it.h, color: rgb01(it.color) });
         else if (it.type === 'text') {
           if (it.bgOn) page.drawRectangle({ x: it.x, y: H - it.y - it.h, width: it.w, height: it.h, color: rgb01(it.bg) });
-          const font = await getFont(it.font, it.bold, it.italic);
+          let font; try { font = await getFont(it.font, it.bold, it.italic); } catch { font = await getFont('Helvetica', it.bold, it.italic); fallback++; }
           const lines = wrap(it.text || '', font, it.fs, it.nowrap ? 1e9 : Math.max(10, it.w - 4), it.font[0] === 'c');
           for (const [k, ln] of lines.entries()) {
             if (!ln) continue;
@@ -626,8 +664,10 @@ function wire() {
   });
 }
 
-wire(); gestures(); setTool('select'); hist(); ui();
+refreshFontOptions(); wire(); gestures(); setTool('select'); hist(); ui();
 })();
 </script>
+<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
 </body>
 </html>
+
