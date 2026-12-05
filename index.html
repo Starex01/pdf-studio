@@ -1,8 +1,8 @@
-<!DOCTYPE html><!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#111827">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -60,6 +60,27 @@ main{flex:1;display:flex;min-height:0}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:50;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
 #toast div{background:#111827ee;border:1px solid var(--b);padding:8px 14px;border-radius:10px;box-shadow:0 8px 24px #0008}
 #toast .error{border-color:#be123c;background:#4c0519ee}#toast .success{border-color:#047857}
+.tools .btn i,#fDone{display:none}.editing #fDone{display:inline-block}
+@media(max-width:700px){
+  header.bar,header+.bar{flex-wrap:nowrap;overflow-x:auto;gap:4px;padding:6px 8px}
+  header strong,#sample,#name{display:none}
+  #hint{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:3px 10px}
+  .editing #hint{display:none}
+  #ws{padding:8px 8px 150px;align-items:flex-start}
+  #stage{margin:0 auto}
+  .tools{position:fixed;left:0;right:0;bottom:0;z-index:20;border-radius:0;border:0;border-top:1px solid var(--b);background:var(--p);padding:4px 4px calc(4px + env(safe-area-inset-bottom));justify-content:space-around;gap:0}
+  .tools .btn{flex:1;min-height:50px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;gap:2px;border-radius:10px}
+  .tools .btn i{display:block;font-style:normal;font-size:18px;line-height:1}
+  .editing .tools{display:none}
+  #fb{position:fixed;left:0;right:0;bottom:calc(60px + env(safe-area-inset-bottom));z-index:19;flex-wrap:nowrap;overflow-x:auto;border-top:1px solid var(--b);box-shadow:0 -8px 24px #0008}
+  #tf{flex-wrap:nowrap!important}
+  .editing #fb{bottom:0}
+  #fb .btn,#fb .field{min-height:40px;flex:none}
+  input,select,.field{font-size:16px}
+  .btn{min-height:38px}
+  #toast{bottom:150px}
+  .dbox::after{content:"";position:absolute;inset:-5px}
+}
 </style>
 </head>
 <body>
@@ -69,12 +90,12 @@ main{flex:1;display:flex;min-height:0}
   <button class="btn" id="sample">Sample</button>
   <button class="btn" id="close" hidden>Close</button>
   <div class="tools" id="tools">
-    <button class="btn on" data-tool="select" title="Select & move (V)">Select</button>
-    <button class="btn" data-tool="edit" title="Edit existing text (E)">Edit Text</button>
-    <button class="btn" data-tool="add" title="Add text (T)">Add Text</button>
-    <button class="btn" data-tool="mask" title="Whiteout / redact (W)">Whiteout</button>
-    <button class="btn" data-tool="draw" title="Draw / sign (D)">Draw</button>
-    <button class="btn" data-tool="image" title="Insert image (I)">Image</button>
+    <button class="btn on" data-tool="select" title="Select & move (V)"><i>↖</i>Select</button>
+    <button class="btn" data-tool="edit" title="Edit existing text (E)"><i>✎</i>Edit Text</button>
+    <button class="btn" data-tool="add" title="Add text (T)"><i>T</i>Add Text</button>
+    <button class="btn" data-tool="mask" title="Whiteout / redact (W)"><i>▭</i>Whiteout</button>
+    <button class="btn" data-tool="draw" title="Draw / sign (D)"><i>✐</i>Draw</button>
+    <button class="btn" data-tool="image" title="Insert image (I)"><i>▣</i>Image</button>
   </div>
   <span class="sp"></span>
   <button class="btn" id="undo" disabled title="Undo (Ctrl+Z)">↶</button>
@@ -101,6 +122,7 @@ main{flex:1;display:flex;min-height:0}
   </span>
   <label id="cf" hidden>Color <input type="color" id="fColor"></label>
   <span class="sp"></span>
+  <button class="btn pri" id="fDone">Done</button>
   <button class="btn" id="fDup">Duplicate</button>
   <button class="btn" id="fDel" style="color:#fb7185">Delete</button>
 </div>
@@ -197,7 +219,7 @@ function closeDoc() {
 }
 async function fit() {
   const p = await S.pdf.getPage(S.page);
-  S.scale = Math.max(.4, Math.min(2.2, +(($('ws').clientWidth - 48) / p.getViewport({ scale: 1 }).width).toFixed(2)));
+  S.scale = Math.max(.4, Math.min(2.2, +(($('ws').clientWidth - 2 * parseFloat(getComputedStyle($('ws')).paddingLeft)) / p.getViewport({ scale: 1 }).width).toFixed(2)));
   await render();
 }
 
@@ -311,6 +333,7 @@ function replaceText(b) {
 /* ---------- overlays ---------- */
 function overlays() {
   const L = $('ov'), s = S.scale; L.innerHTML = '';
+  document.body.classList.toggle('editing', edits().some(i => i.editing));
   for (const it of edits()) {
     const e = document.createElement('div');
     e.className = 'ov' + (it.id === S.sel ? ' sel' : '') + (it.editing ? ' ed' : '');
@@ -352,7 +375,7 @@ function wireEditor(it, e, t) {
     it.h = Math.max(it.h, Math.ceil(t.scrollHeight / S.scale)); overlays(); ui();
   };
   t.onkeydown = ev => { if (ev.key === 'Escape') { ev.preventDefault(); t.blur(); } ev.stopPropagation(); };
-  setTimeout(() => { t.focus(); const r = document.createRange(); r.selectNodeContents(t); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }, 0);
+  setTimeout(() => { t.focus(); e.scrollIntoView({ block: 'center', inline: 'nearest' }); const r = document.createRange(); r.selectNodeContents(t); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }, 0);
 }
 
 function mover(e, it) {
@@ -650,6 +673,7 @@ function wire() {
   $('fEdit').onclick = () => { const i = selItem(); if (i) startEdit(i); };
   $('fAddFont').onclick = () => $('fontIn').click();
   $('fontIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await addFont(f); };
+  $('fDone').onclick = () => document.activeElement?.blur?.();
   $('fDup').onclick = dup; $('fDel').onclick = removeSel;
   addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
   addEventListener('keydown', e => {
@@ -670,4 +694,3 @@ refreshFontOptions(); wire(); gestures(); setTool('select'); hist(); ui();
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
 </body>
 </html>
-
