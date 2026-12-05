@@ -1,2699 +1,633 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>PDF Studio — Local PDF Text Editor</title>
-
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-
-  <!-- Google Fonts: Inter, JetBrains Mono + 13 Additional Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Cormorant+Garamond:ital,wght@0,400;0,700;1,400&family=DM+Sans:ital,wght@0,400;0,700;1,400&family=Fira+Code:wght@400;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Lato:ital,wght@0,400;0,700;1,400&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Montserrat:ital,wght@0,400;0,700;1,400&family=Oswald:wght@400;700&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Poppins:ital,wght@0,400;0,700;1,400&family=Raleway:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
-
-  <!-- PDF.js v3.11.174 -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <!-- pdf-lib v1.17.1 & @pdf-lib/fontkit -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
-  <script src="https://unpkg.com/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js"></script>
-
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          },
-          colors: {
-            slate: {
-              850: '#172033',
-              925: '#0c1220',
-              950: '#080c16',
-            },
-          },
-        },
-      },
-    };
-  </script>
-
-  <style>
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: #0f172a;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #334155;
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #475569;
-    }
-
-    .workspace-grid {
-      background-color: #0b1120;
-      background-image: radial-gradient(#1e293b 1px, transparent 1px);
-      background-size: 20px 20px;
-    }
-
-    .detected-text-box {
-      position: absolute;
-      border: 1px dashed rgba(99, 102, 241, 0.45);
-      background-color: rgba(99, 102, 241, 0.05);
-      border-radius: 3px;
-      cursor: text;
-      transition: all 0.12s ease;
-    }
-    .detected-text-box:hover {
-      border: 1.5px solid #6366f1;
-      background-color: rgba(99, 102, 241, 0.16);
-      box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.22);
-      z-index: 15;
-    }
-
-    .overlay-item {
-      position: absolute;
-      user-select: none;
-      box-sizing: border-box;
-      pointer-events: auto;
-      touch-action: none;
-    }
-    .overlay-item.inline-editing {
-      user-select: text !important;
-      touch-action: auto !important;
-      cursor: text !important;
-      z-index: 40 !important;
-    }
-    .overlay-item.selected {
-      outline: 2px solid #6366f1;
-      outline-offset: 1px;
-      z-index: 30 !important;
-    }
-
-    .resize-handle {
-      position: absolute;
-      width: 14px;
-      height: 14px;
-      background: #6366f1;
-      border: 2px solid #ffffff;
-      border-radius: 50%;
-      right: -7px;
-      bottom: -7px;
-      cursor: nwse-resize;
-      display: none;
-      touch-action: none;
-    }
-    .overlay-item.selected .resize-handle {
-      display: block;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF Studio — Local PDF Editor</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js"></script>
+<style>
+:root{--bg:#0b1120;--p:#111827;--b:#273449;--t:#e5e7eb;--m:#94a3b8;--a:#6366f1;color-scheme:dark}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{font:13px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--t);display:flex;flex-direction:column;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+[hidden]{display:none!important}
+.bar{display:flex;gap:6px;align-items:center;padding:6px 10px;background:var(--p);border-bottom:1px solid var(--b);flex-wrap:wrap}
+.bar .sp{flex:1}
+.btn{background:#1e293b;border:1px solid var(--b);border-radius:8px;padding:6px 10px;cursor:pointer;white-space:nowrap}
+.btn:hover:not(:disabled){background:#334155}.btn:disabled{opacity:.4;cursor:default}
+.btn.on{background:var(--a);border-color:var(--a);color:#fff}
+.pri{background:var(--a);border-color:var(--a);color:#fff;font-weight:600}
+.pri:hover:not(:disabled){background:#4f46e5}
+.tools{display:flex;gap:4px;background:#080c16;border:1px solid var(--b);border-radius:10px;padding:3px;overflow-x:auto}
+.tools .btn{border:0;background:none}.tools .btn:hover:not(.on){background:#1e293b}.tools .btn.on{background:var(--a)}
+.field{background:#080c16;border:1px solid var(--b);border-radius:6px;padding:4px 6px}
+input[type=color]{width:28px;height:26px;padding:0;border:1px solid var(--b);border-radius:6px;background:none;cursor:pointer}
+input[type=number]{width:58px}
+#name{color:var(--m);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fb{background:#0f1a2e}
+#hint{color:var(--m);font-size:12px;padding:4px 12px;background:#0d1426;border-bottom:1px solid var(--b)}
+main{flex:1;display:flex;min-height:0}
+#thumbs{width:130px;background:var(--p);border-right:1px solid var(--b);overflow:auto;padding:8px;display:flex;flex-direction:column;gap:8px}
+#thumbs button{background:#080c16;border:1px solid var(--b);border-radius:8px;padding:6px;cursor:pointer;color:var(--m);font-size:11px}
+#thumbs button.on{border-color:var(--a);color:#fff}
+#thumbs canvas{width:100%;height:auto;background:#fff;display:block;margin-bottom:3px}
+@media(max-width:800px){#thumbs{display:none}}
+#ws{flex:1;overflow:auto;padding:20px;display:flex;background-image:radial-gradient(#1e293b 1px,transparent 1px);background-size:20px 20px}
+#empty{margin:auto;max-width:440px;text-align:center;border:2px dashed var(--b);border-radius:16px;padding:32px;background:var(--p)}
+#empty h1{font-size:18px;margin:0 0 8px}#empty p{color:var(--m);margin:0 0 20px}
+#stage{position:relative;margin:auto;background:#fff;box-shadow:0 20px 50px #000a;flex:none}
+#stage>*{position:absolute;left:0;top:0}
+#cv{position:static!important;display:block}
+#det,#ov{inset:0;width:100%;height:100%}
+#det{pointer-events:none}#ov{pointer-events:none;overflow:hidden}
+#ic{pointer-events:none;touch-action:none}
+.dbox{position:absolute;border:1px dashed #6366f199;background:#6366f10d;border-radius:2px;cursor:text}
+.dbox:hover{background:#6366f12e;border:1.5px solid var(--a)}
+.ov{position:absolute;pointer-events:auto;touch-action:none;cursor:move;color:#000}
+.ov.sel{outline:2px solid var(--a);outline-offset:1px}
+.ov .tx{width:100%;height:100%;white-space:pre-wrap;word-break:break-word;overflow:hidden;line-height:1.2;padding:0 2px;outline:0}
+.ov.ed{cursor:text;touch-action:auto;z-index:5;outline:1px dashed var(--a);outline-offset:1px}.ov.ed .tx{overflow:visible;user-select:text}
+.ov svg,.ov img{width:100%;height:100%;display:block;pointer-events:none;overflow:visible}
+.rh{position:absolute;right:-8px;bottom:-8px;width:16px;height:16px;border-radius:50%;background:var(--a);border:2px solid #fff;cursor:nwse-resize;display:none;touch-action:none}
+.ov.sel:not(.ed) .rh{display:block}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:50;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
+#toast div{background:#111827ee;border:1px solid var(--b);padding:8px 14px;border-radius:10px;box-shadow:0 8px 24px #0008}
+#toast .error{border-color:#be123c;background:#4c0519ee}#toast .success{border-color:#047857}
+</style>
 </head>
-<body class="bg-slate-950 text-slate-100 font-sans h-dvh flex flex-col overflow-hidden select-none">
-
-  <!-- Toast Notification Container -->
-  <div id="toastContainer" class="fixed bottom-28 lg:bottom-5 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none px-4 w-full max-w-sm items-center"></div>
-
-  <!-- Hidden File Inputs -->
-  <input type="file" id="pdfFileInput" accept="application/pdf" class="hidden" />
-  <input type="file" id="imageFileInput" accept="image/png, image/jpeg, image/jpg" class="hidden" />
-
-  <!-- Mobile Pages Drawer Backdrop -->
-  <div id="mobileDrawerBackdrop" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-30 lg:hidden"></div>
-
-  <!-- Top Header & Primary Toolbar -->
-  <header class="min-h-14 bg-slate-900 border-b border-slate-800 px-2.5 sm:px-4 py-1.5 flex items-center justify-between gap-2 shrink-0 z-30 flex-wrap lg:flex-nowrap">
-    <!-- Brand & Document Actions -->
-    <div class="flex items-center gap-2">
-      <div class="flex items-center gap-2">
-        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/25 shrink-0">
-          <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-          </svg>
-        </div>
-        <div class="hidden xl:block">
-          <div class="text-sm font-semibold tracking-tight text-white leading-none">PDF Studio</div>
-          <div class="text-[10px] text-emerald-400 font-medium flex items-center gap-1 mt-0.5">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span> 100% Local &amp; Private
-          </div>
-        </div>
-      </div>
-
-      <div class="h-6 w-px bg-slate-800 mx-0.5 hidden sm:block"></div>
-
-      <button id="openPdfBtn" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition flex items-center gap-1.5 cursor-pointer" title="Open local PDF">
-        <svg class="w-3.5 h-3.5 text-indigo-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-        </svg>
-        <span>Open</span>
-      </button>
-
-      <button id="loadSampleBtn" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-indigo-300 text-xs font-medium border border-indigo-500/30 transition hidden sm:flex items-center gap-1.5 cursor-pointer" title="Generate sample invoice PDF">
-        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-        </svg>
-        <span class="hidden md:inline">Sample PDF</span>
-      </button>
-
-      <button id="closeDocBtn" class="hidden px-2.5 py-1.5 rounded-lg bg-slate-800/80 hover:bg-rose-950/70 text-slate-300 hover:text-rose-300 text-xs font-medium border border-slate-700 transition items-center gap-1 cursor-pointer" title="Close document and clear saved session">
-        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-        </svg>
-        <span class="hidden md:inline">Close</span>
-      </button>
-    </div>
-
-    <!-- Center: Editing Tools -->
-    <div id="toolBar" class="order-3 lg:order-2 w-full lg:w-auto flex items-center justify-between lg:justify-center bg-slate-950/90 p-1 rounded-xl border border-slate-800 gap-1 overflow-x-auto">
-      <button data-tool="select" class="tool-btn active px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer bg-indigo-600 text-white shadow-sm shrink-0" title="Select & Move (V)">
-        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5" />
-        </svg>
-        <span>Select</span>
-      </button>
-
-      <button data-tool="edit-text" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer text-slate-300 hover:bg-slate-800 shrink-0" title="Edit Existing Text (E)">
-        <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-        </svg>
-        <span>Edit Text</span>
-      </button>
-
-      <button data-tool="add-text" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer text-slate-300 hover:bg-slate-800 shrink-0" title="Add New Text (T)">
-        <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M12 6v14m-4 0h8" />
-        </svg>
-        <span>Add Text</span>
-      </button>
-
-      <button data-tool="whiteout" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer text-slate-300 hover:bg-slate-800 shrink-0" title="Whiteout / Redact (W)">
-        <svg class="w-3.5 h-3.5 text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-        </svg>
-        <span>Whiteout</span>
-      </button>
-
-      <button data-tool="draw" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer text-slate-300 hover:bg-slate-800 shrink-0" title="Draw / Sign (D)">
-        <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-        </svg>
-        <span>Draw</span>
-      </button>
-
-      <button data-tool="image" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer text-slate-300 hover:bg-slate-800 shrink-0" title="Insert Image (I)">
-        <svg class="w-3.5 h-3.5 text-purple-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-        </svg>
-        <span>Image</span>
-      </button>
-    </div>
-
-    <!-- Right: History, Pages Drawer & Export -->
-    <div class="order-2 lg:order-3 flex items-center gap-1.5">
-      <button id="undoBtn" disabled class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-slate-200 border border-slate-700 cursor-pointer" title="Undo (Ctrl+Z)">
-        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
-      </button>
-      <button id="redoBtn" disabled class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-slate-200 border border-slate-700 cursor-pointer" title="Redo (Ctrl+Y)">
-        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 10H11a8 8 0 00-8 8v2m18-10l-6 6m6-6l-6-6"/></svg>
-      </button>
-      <button id="togglePagesDrawerBtn" class="lg:hidden px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 cursor-pointer" title="Toggle Pages">
-        Pages
-      </button>
-      <button id="exportPdfBtn" disabled class="px-3 sm:px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:pointer-events-none text-white text-xs font-semibold shadow-lg shadow-indigo-600/25 transition flex items-center gap-1.5 cursor-pointer">
-        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-        </svg>
-        <span>Export</span>
-      </button>
-    </div>
-  </header>
-
-  <!-- Sub-Toolbar: Document Name, Page Navigation, Zoom & Page Transforms -->
-  <div id="subToolbar" class="min-h-10 bg-slate-900/70 border-b border-slate-800/80 px-2.5 sm:px-4 py-1 flex items-center justify-between gap-2 text-xs text-slate-300 shrink-0 overflow-x-auto">
-    <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-      <span id="fileNameBadge" class="font-mono text-[11px] text-slate-400 truncate max-w-[100px] sm:max-w-[200px]">No document loaded</span>
-      <div class="h-4 w-px bg-slate-800"></div>
-      <div class="flex items-center gap-0.5 sm:gap-1">
-        <button id="prevPageBtn" disabled class="p-1 rounded hover:bg-slate-800 disabled:opacity-30 cursor-pointer" title="Previous Page">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
-        </button>
-        <span class="px-1.5 font-mono text-[11px]"><strong id="currentPageLabel" class="text-white">0</strong>/<span id="totalPagesLabel">0</span></span>
-        <button id="nextPageBtn" disabled class="p-1 rounded hover:bg-slate-800 disabled:opacity-30 cursor-pointer" title="Next Page">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-        </button>
-      </div>
-    </div>
-
-    <div class="flex items-center gap-1 shrink-0">
-      <button id="zoomOutBtn" disabled class="p-1 rounded hover:bg-slate-800 disabled:opacity-30 cursor-pointer" title="Zoom Out">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4"/></svg>
-      </button>
-      <span id="zoomLabel" class="font-mono text-[11px] w-10 text-center">125%</span>
-      <button id="zoomInBtn" disabled class="p-1 rounded hover:bg-slate-800 disabled:opacity-30 cursor-pointer" title="Zoom In">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-      </button>
-      <button id="zoomFitBtn" disabled class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-[11px] cursor-pointer">Fit</button>
-
-      <div class="h-4 w-px bg-slate-800 mx-0.5"></div>
-
-      <button id="rotatePageBtn" disabled class="px-2 py-0.5 rounded hover:bg-slate-800 disabled:opacity-30 flex items-center gap-1 cursor-pointer" title="Rotate Page 90°">
-        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-        <span class="hidden sm:inline">Rotate</span>
-      </button>
-
-      <button id="deletePageBtn" disabled class="px-2 py-0.5 rounded hover:bg-rose-950/70 text-rose-400 disabled:opacity-30 flex items-center gap-1 cursor-pointer" title="Delete Page">
-        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-        <span class="hidden sm:inline">Delete</span>
-      </button>
-    </div>
+<body>
+<header class="bar">
+  <strong style="color:#a5b4fc">PDF Studio</strong>
+  <button class="btn" id="open">Open</button>
+  <button class="btn" id="sample">Sample</button>
+  <button class="btn" id="close" hidden>Close</button>
+  <div class="tools" id="tools">
+    <button class="btn on" data-tool="select" title="Select & move (V)">Select</button>
+    <button class="btn" data-tool="edit" title="Edit existing text (E)">Edit Text</button>
+    <button class="btn" data-tool="add" title="Add text (T)">Add Text</button>
+    <button class="btn" data-tool="mask" title="Whiteout / redact (W)">Whiteout</button>
+    <button class="btn" data-tool="draw" title="Draw / sign (D)">Draw</button>
+    <button class="btn" data-tool="image" title="Insert image (I)">Image</button>
   </div>
-
-  <!-- Main Workspace -->
-  <div class="flex-1 flex overflow-hidden relative">
-
-    <!-- Left Sidebar / Mobile Slide-Over Drawer: Page Thumbnails -->
-    <aside id="pagesDrawer" class="fixed lg:static inset-y-0 left-0 w-48 lg:w-44 bg-slate-900 border-r border-slate-800 flex flex-col shrink-0 z-40 -translate-x-full lg:translate-x-0 transition-transform duration-200">
-      <div class="px-3 py-2.5 border-b border-slate-800/80 flex items-center justify-between">
-        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Pages</span>
-        <div class="flex items-center gap-1.5">
-          <span id="thumbCountBadge" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-mono">0</span>
-          <button id="closePagesDrawerBtn" class="lg:hidden text-slate-400 hover:text-white text-xs px-1 cursor-pointer">✕</button>
-        </div>
-      </div>
-      <div id="thumbnailList" class="flex-1 overflow-y-auto p-3 space-y-3">
-        <div class="text-center text-xs text-slate-500 mt-10 px-2">
-          Page thumbnails will appear here once a PDF is opened.
-        </div>
-      </div>
-    </aside>
-
-    <!-- Center Interactive Canvas -->
-    <main id="workspaceScroll" class="flex-1 workspace-grid overflow-auto relative flex flex-col items-center p-3 sm:p-8 pb-32 lg:pb-8">
-
-      <!-- Empty State / Dropzone -->
-      <div id="emptyState" class="my-auto max-w-lg w-full bg-slate-900/95 border-2 border-dashed border-slate-700 hover:border-indigo-500 transition rounded-2xl p-6 sm:p-8 text-center shadow-2xl">
-        <div class="w-14 h-14 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center mx-auto mb-4">
-          <svg class="w-7 h-7 text-indigo-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-          </svg>
-        </div>
-        <h1 class="text-base sm:text-lg font-bold text-white mb-1.5">Drop your PDF here to start editing</h1>
-        <p class="text-xs text-slate-400 leading-relaxed mb-6">
-          Your file never leaves your device. Tap existing text to edit inline with automatic color matching, whiteout sensitive details, insert new text, or add your signature.
-        </p>
-        <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
-          <button id="heroOpenBtn" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-lg shadow-indigo-600/30 transition cursor-pointer">
-            Choose PDF File
-          </button>
-          <button id="heroSampleBtn" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition cursor-pointer">
-            Load Sample Invoice PDF
-          </button>
-        </div>
-      </div>
-
-      <!-- PDF Page Stage -->
-      <div id="pageStageContainer" class="hidden relative shadow-2xl shadow-black/70 bg-white my-auto transition-transform duration-150 shrink-0">
-        <canvas id="pdfRenderCanvas" class="block"></canvas>
-        <div id="detectedTextLayer" class="absolute inset-0 z-10 pointer-events-none"></div>
-        <div id="overlayLayer" class="absolute inset-0 z-20 overflow-hidden pointer-events-none"></div>
-        <canvas id="interactionCanvas" class="absolute inset-0 z-30 pointer-events-none touch-none"></canvas>
-      </div>
-
-    </main>
-
-    <!-- Desktop Right Sidebar Inspector -->
-    <aside id="desktopInspector" class="hidden lg:flex w-72 bg-slate-900 border-l border-slate-800 flex-col shrink-0 overflow-y-auto">
-      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
-        <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Inspector</span>
-        <span id="activeToolBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 font-medium">Select Mode</span>
-      </div>
-
-      <div id="modeTipBox" class="m-3 p-3 rounded-xl bg-slate-850 border border-slate-800 text-[11px] text-slate-300 leading-relaxed">
-        <strong class="text-indigo-400 block mb-0.5">Tip: Edit Existing Text</strong>
-        Switch to <strong>Edit Text</strong> and click any highlighted text block on the PDF to edit inline with automatic color matching.
-      </div>
-
-      <!-- Pen Settings -->
-      <div id="penSettingsPanel" class="hidden px-4 py-3 border-b border-slate-800 space-y-3">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Pen &amp; Signature Style</div>
-        <div class="flex items-center justify-between">
-          <label class="text-xs text-slate-300">Ink Color</label>
-          <div class="flex items-center gap-1.5">
-            <button data-pen-color="#0f172a" class="pen-swatch w-5 h-5 rounded-full bg-slate-900 border-2 border-indigo-400 cursor-pointer" title="Black Ink"></button>
-            <button data-pen-color="#1d4ed8" class="pen-swatch w-5 h-5 rounded-full bg-blue-700 border border-slate-600 cursor-pointer" title="Blue Ink"></button>
-            <button data-pen-color="#dc2626" class="pen-swatch w-5 h-5 rounded-full bg-red-600 border border-slate-600 cursor-pointer" title="Red Ink"></button>
-            <input type="color" id="penColorInput" value="#0f172a" class="w-6 h-6 rounded bg-transparent border-0 cursor-pointer" />
-          </div>
-        </div>
-        <div>
-          <div class="flex justify-between text-xs text-slate-300 mb-1">
-            <span>Stroke Width</span>
-            <span id="penWidthLabel" class="font-mono text-slate-400">2.5px</span>
-          </div>
-          <input type="range" id="penWidthInput" min="1" max="12" step="0.5" value="2.5" class="w-full accent-indigo-500 cursor-pointer" />
-        </div>
-      </div>
-
-      <!-- Whiteout Settings -->
-      <div id="whiteoutSettingsPanel" class="hidden px-4 py-3 border-b border-slate-800 space-y-3">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Whiteout / Redact Fill</div>
-        <div class="flex items-center justify-between">
-          <label class="text-xs text-slate-300">Mask Color</label>
-          <div class="flex items-center gap-1.5">
-            <button data-mask-preset="#ffffff" class="mask-preset w-6 h-6 rounded bg-white border-2 border-indigo-500 cursor-pointer" title="Whiteout (#FFFFFF)"></button>
-            <button data-mask-preset="#000000" class="mask-preset w-6 h-6 rounded bg-black border border-slate-600 cursor-pointer" title="Black Redaction (#000000)"></button>
-            <button data-mask-preset="#f8fafc" class="mask-preset w-6 h-6 rounded bg-slate-50 border border-slate-600 cursor-pointer" title="Off-White (#F8FAFC)"></button>
-            <input type="color" id="defaultMaskColorInput" value="#ffffff" class="w-6 h-6 rounded bg-transparent border-0 cursor-pointer" />
-          </div>
-        </div>
-        <p class="text-[11px] text-slate-400">Drag over any text or graphic on the PDF to cover it.</p>
-      </div>
-
-      <!-- Selected Element Inspector -->
-      <div id="elementInspector" class="hidden p-4 space-y-4">
-        <div class="flex items-center justify-between gap-2">
-          <span id="selectedElementTypeLabel" class="text-xs font-semibold text-white truncate">Text Element</span>
-          <div class="flex items-center gap-1.5">
-            <button id="duplicateSelectedBtn" class="px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-medium cursor-pointer" title="Duplicate">Copy</button>
-            <button id="deleteSelectedBtn" class="px-2 py-1 rounded-md bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 text-[11px] font-medium flex items-center gap-1 cursor-pointer">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-              Remove
-            </button>
-          </div>
-        </div>
-
-        <div id="textPropsSection" class="space-y-3">
-          <div>
-            <label class="block text-[11px] font-medium text-slate-400 mb-1">Text Content</label>
-            <textarea id="propTextContent" rows="3" class="w-full rounded-lg bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:outline-none p-2 text-xs text-white font-sans resize-y select-text"></textarea>
-          </div>
-
-          <div>
-            <label class="block text-[11px] font-medium text-slate-400 mb-1">Font Family</label>
-            <select id="propFontFamily" class="font-family-select w-full rounded-lg bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:outline-none px-2.5 py-1.5 text-xs text-white"></select>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block text-[11px] font-medium text-slate-400 mb-1">Font Size (pt)</label>
-              <input type="number" id="propFontSize" min="6" max="144" step="1" class="w-full rounded-lg bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:outline-none px-2.5 py-1.5 text-xs text-white font-mono select-text" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-medium text-slate-400 mb-1">Style</label>
-              <div class="flex gap-1.5">
-                <button id="propBoldBtn" class="flex-1 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs font-bold text-slate-300 hover:bg-slate-800 cursor-pointer" title="Bold">B</button>
-                <button id="propItalicBtn" class="flex-1 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs italic font-serif text-slate-300 hover:bg-slate-800 cursor-pointer" title="Italic">I</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2 pt-1">
-            <div>
-              <label class="block text-[11px] font-medium text-slate-400 mb-1">Text Color</label>
-              <div class="flex items-center gap-2 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1">
-                <input type="color" id="propTextColor" class="w-5 h-5 rounded bg-transparent border-0 cursor-pointer" />
-                <span id="propTextColorHex" class="text-[11px] font-mono text-slate-300">#000000</span>
-              </div>
-            </div>
-            <div>
-              <label class="block text-[11px] font-medium text-slate-400 mb-1">Background Mask</label>
-              <div class="flex items-center gap-1.5 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1">
-                <input type="color" id="propBgColor" class="w-5 h-5 rounded bg-transparent border-0 cursor-pointer" />
-                <label class="flex items-center gap-1 text-[10px] text-slate-300 cursor-pointer">
-                  <input type="checkbox" id="propBgEnabled" class="accent-indigo-500 rounded" />
-                  <span>Fill</span>
-                </label>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div id="boxPropsSection" class="hidden space-y-3">
-          <div>
-            <label class="block text-[11px] font-medium text-slate-400 mb-1">Cover Fill Color</label>
-            <div class="flex items-center gap-2 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5">
-              <input type="color" id="propBoxColor" class="w-6 h-6 rounded bg-transparent border-0 cursor-pointer" />
-              <span id="propBoxColorHex" class="text-xs font-mono text-slate-200">#FFFFFF</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="pt-2 border-t border-slate-800 space-y-2">
-          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Coordinates (PDF Points)</div>
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block text-[10px] text-slate-400 mb-0.5">X Position</label>
-              <input type="number" id="propPosX" step="1" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2 py-1 text-xs font-mono text-slate-200 select-text" />
-            </div>
-            <div>
-              <label class="block text-[10px] text-slate-400 mb-0.5">Y (from Top)</label>
-              <input type="number" id="propPosY" step="1" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2 py-1 text-xs font-mono text-slate-200 select-text" />
-            </div>
-            <div>
-              <label class="block text-[10px] text-slate-400 mb-0.5">Width</label>
-              <input type="number" id="propWidth" min="8" step="1" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2 py-1 text-xs font-mono text-slate-200 select-text" />
-            </div>
-            <div>
-              <label class="block text-[10px] text-slate-400 mb-0.5">Height</label>
-              <input type="number" id="propHeight" min="8" step="1" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2 py-1 text-xs font-mono text-slate-200 select-text" />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div id="noSelectionPlaceholder" class="px-4 py-8 text-center text-xs text-slate-500">
-        Select any edited text, whiteout box, drawing, or image on the page to customize its properties.
-      </div>
-
-      <div class="mt-auto p-3 border-t border-slate-800 bg-slate-950/60 text-[10px] text-slate-400 space-y-1">
-        <div class="font-semibold text-slate-300 mb-1">Shortcuts</div>
-        <div class="flex justify-between"><span>Edit Existing Text</span><kbd class="px-1.5 py-0.2 bg-slate-800 rounded text-slate-300">E</kbd></div>
-        <div class="flex justify-between"><span>Add New Text</span><kbd class="px-1.5 py-0.2 bg-slate-800 rounded text-slate-300">T</kbd></div>
-        <div class="flex justify-between"><span>Undo / Redo</span><kbd class="px-1.5 py-0.2 bg-slate-800 rounded text-slate-300">Ctrl+Z/Y</kbd></div>
-        <div class="flex justify-between"><span>Remove Selected</span><kbd class="px-1.5 py-0.2 bg-slate-800 rounded text-slate-300">Del</kbd></div>
-      </div>
-    </aside>
-  </div>
-
-  <!-- MOBILE FLOATING CONTEXT ACTION CARD -->
-  <div id="mobileContextMenu" class="hidden lg:hidden fixed z-40 w-[305px] max-w-[calc(100vw-24px)] bg-white text-slate-800 rounded-2xl shadow-2xl border border-slate-200 p-2.5 transition-all">
-    <div class="grid grid-cols-5 gap-1 text-center">
-      <button id="mCtxEditBtn" class="flex flex-col items-center justify-center py-2 px-1 rounded-xl hover:bg-slate-100 active:bg-slate-200 cursor-pointer">
-        <svg class="w-5 h-5 text-slate-700 mb-1" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-        </svg>
-        <span class="text-[10px] font-medium leading-tight">Edit Text</span>
-      </button>
-
-      <button id="mCtxCopyBtn" class="flex flex-col items-center justify-center py-2 px-1 rounded-xl hover:bg-slate-100 active:bg-slate-200 cursor-pointer">
-        <svg class="w-5 h-5 text-slate-700 mb-1" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-        </svg>
-        <span class="text-[10px] font-medium leading-tight">Copy</span>
-      </button>
-
-      <button id="mCtxCutBtn" class="flex flex-col items-center justify-center py-2 px-1 rounded-xl hover:bg-slate-100 active:bg-slate-200 cursor-pointer">
-        <svg class="w-5 h-5 text-slate-700 mb-1" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M14.121 14.121L19 19m-7-7l7-7m-7 7l-2.879 2.879M12 12L9.121 9.121m0 5.758a3 3 0 10-4.243 4.243 3 3 0 004.243-4.243zm0-5.758a3 3 0 10-4.243-4.243 3 3 0 004.243 4.243z" />
-        </svg>
-        <span class="text-[10px] font-medium leading-tight">Cut</span>
-      </button>
-
-      <button id="mCtxFormatBtn" class="flex flex-col items-center justify-center py-2 px-1 rounded-xl hover:bg-slate-100 active:bg-slate-200 cursor-pointer">
-        <span class="w-5 h-5 mb-1 inline-flex items-center justify-center border border-slate-700 rounded text-[11px] font-bold text-slate-700">T</span>
-        <span class="text-[10px] font-medium leading-tight">Format</span>
-      </button>
-
-      <button id="mCtxIncSizeBtn" class="flex flex-col items-center justify-center py-2 px-1 rounded-xl hover:bg-slate-100 active:bg-slate-200 cursor-pointer">
-        <span class="h-5 mb-1 inline-flex items-center justify-center text-sm font-semibold text-slate-700">A<sup class="text-[10px]">+</sup></span>
-        <span class="text-[10px] font-medium leading-tight">Increase Size</span>
-      </button>
-
-      <button id="mCtxDecSizeBtn" class="flex flex-col items-center justify-center py-2 px-1 rounded-xl hover:bg-slate-100 active:bg-slate-200 cursor-pointer">
-        <span class="h-5 mb-1 inline-flex items-center justify-center text-sm font-semibold text-slate-700">A<sup class="text-[10px]">−</sup></span>
-        <span class="text-[10px] font-medium leading-tight">Decrease Size</span>
-      </button>
-
-      <button id="mCtxDeleteBtn" class="flex flex-col items-center justify-center py-2 px-1 rounded-xl hover:bg-rose-50 active:bg-rose-100 text-rose-600 cursor-pointer">
-        <svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-        </svg>
-        <span class="text-[10px] font-medium leading-tight">Delete</span>
-      </button>
+  <span class="sp"></span>
+  <button class="btn" id="undo" disabled title="Undo (Ctrl+Z)">↶</button>
+  <button class="btn" id="redo" disabled title="Redo (Ctrl+Y)">↷</button>
+  <button class="btn pri" id="exp" disabled>Export PDF</button>
+</header>
+<div class="bar" style="padding:4px 10px;font-size:12px">
+  <span id="name">No document</span>
+  <button class="btn" id="prev" disabled>‹</button><span id="pg">0 / 0</span><button class="btn" id="next" disabled>›</button>
+  <button class="btn" id="zo" disabled>−</button><span id="zl" style="min-width:42px;text-align:center">125%</span><button class="btn" id="zi" disabled>+</button><button class="btn" id="fit" disabled>Fit</button>
+  <span id="penset" hidden>Ink <input type="color" id="penC" value="#1d4ed8"> Width <input type="range" id="penW" min="1" max="10" step=".5" value="2.5"></span>
+  <span id="maskset" hidden>Fill <input type="color" id="maskC" value="#ffffff"></span>
+</div>
+<div class="bar" id="fb" hidden>
+  <strong id="fType" style="min-width:70px"></strong>
+  <span id="tf" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+    <select class="field" id="fFont"><option value="Helvetica">Helvetica</option><option value="TimesRoman">Times</option><option value="Courier">Courier</option></select>
+    <button class="btn" id="fAddFont" title="Upload a .ttf / .otf / .woff font to use in your edits">+ Font</button>
+    <input class="field" type="number" id="fSize" min="6" max="144">
+    <button class="btn" id="fB"><b>B</b></button><button class="btn" id="fI"><i>I</i></button>
+    <label>Text <input type="color" id="fText"></label>
+    <label><input type="checkbox" id="fFillOn"> Fill <input type="color" id="fFill"></label>
+    <button class="btn" id="fEdit">Edit</button>
+  </span>
+  <label id="cf" hidden>Color <input type="color" id="fColor"></label>
+  <span class="sp"></span>
+  <button class="btn" id="fDup">Duplicate</button>
+  <button class="btn" id="fDel" style="color:#fb7185">Delete</button>
+</div>
+<div id="hint">Open a PDF or load the sample to begin.</div>
+<main>
+  <aside id="thumbs"></aside>
+  <section id="ws">
+    <div id="empty">
+      <h1>Drop a PDF here to start editing</h1>
+      <p>Everything runs in your browser — your file never leaves your device.</p>
+      <button class="btn pri" id="o2">Choose PDF</button> <button class="btn" id="s2">Load sample invoice</button>
     </div>
-  </div>
+    <div id="stage" hidden><canvas id="cv"></canvas><div id="det"></div><div id="ov"></div><canvas id="ic"></canvas></div>
+  </section>
+</main>
+<div id="toast"></div>
+<input type="file" id="pdfIn" accept="application/pdf" hidden>
+<input type="file" id="fontIn" accept=".ttf,.otf,.woff" hidden>
+<input type="file" id="imgIn" accept="image/png,image/jpeg" hidden>
 
-  <!-- MOBILE COMPACT FORMAT / FONT / COLOR SHEET -->
-  <div id="mobileFormatSheet" class="hidden lg:hidden fixed bottom-28 left-2.5 right-2.5 z-45 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-3.5 space-y-3">
-    <div class="flex items-center justify-between">
-      <span id="mobileFormatTitle" class="text-xs font-semibold text-white">Text Format &amp; Style</span>
-      <button id="closeMobileFormatSheetBtn" class="text-slate-400 hover:text-white text-xs px-2 py-0.5 rounded bg-slate-800 cursor-pointer">Done</button>
-    </div>
+<script>
+(() => {
+'use strict';
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const $ = id => document.getElementById(id);
+const FONTS = { Helvetica: 'Helvetica, Arial, sans-serif', TimesRoman: '"Times New Roman", Times, serif', Courier: '"Courier New", monospace' };
+const HINTS = {
+  select: 'Click an item to move, resize or format it. Double-click text to edit it.',
+  edit: 'Click any highlighted line of the PDF to replace its text.',
+  add: 'Click anywhere on the page to place a new text box.',
+  mask: 'Drag over anything to cover it with a solid box.',
+  draw: 'Drag on the page to draw a signature or markup.'
+};
+const S = { fonts: {}, pdf: null, bytes: null, name: '', n: 0, page: 1, scale: 1.25, tool: 'select', det: {}, edits: {}, sel: null, undo: [], redo: [], mask: '#ffffff', pen: '#1d4ed8', penW: 2.5 };
+let rid = 0, task = null, thumbRid = 0, dirty = false;
 
-    <div id="mobileTextFormatControls" class="space-y-2.5">
-      <div class="grid grid-cols-3 gap-2">
-        <div class="col-span-2">
-          <label class="block text-[10px] text-slate-400 mb-1">Font Family</label>
-          <select id="mSheetFontFamily" class="font-family-select w-full rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-xs text-white"></select>
-        </div>
-        <div>
-          <label class="block text-[10px] text-slate-400 mb-1">Style</label>
-          <div class="flex gap-1">
-            <button id="mSheetBoldBtn" class="flex-1 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs font-bold text-slate-300 cursor-pointer">B</button>
-            <button id="mSheetItalicBtn" class="flex-1 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs italic font-serif text-slate-300 cursor-pointer">I</button>
-          </div>
-        </div>
-      </div>
+const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const edits = (p = S.page) => (S.edits[p] ||= []);
+const selItem = () => edits().find(i => i.id === S.sel) || null;
+function toast(msg, type = '') {
+  const d = document.createElement('div'); d.className = type; d.textContent = msg; $('toast').appendChild(d);
+  setTimeout(() => d.remove(), 2800);
+}
 
-      <div class="grid grid-cols-2 gap-2">
-        <div>
-          <label class="block text-[10px] text-slate-400 mb-1">Text Color</label>
-          <div class="flex items-center gap-2 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1">
-            <input type="color" id="mSheetTextColor" class="w-6 h-6 rounded bg-transparent border-0 cursor-pointer" />
-            <span id="mSheetTextColorHex" class="text-[11px] font-mono text-slate-300">#000000</span>
-          </div>
-        </div>
-        <div>
-          <label class="block text-[10px] text-slate-400 mb-1">Background Mask</label>
-          <div class="flex items-center gap-1.5 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1">
-            <input type="color" id="mSheetBgColor" class="w-6 h-6 rounded bg-transparent border-0 cursor-pointer" />
-            <label class="flex items-center gap-1 text-[11px] text-slate-300 cursor-pointer">
-              <input type="checkbox" id="mSheetBgEnabled" class="accent-indigo-500 rounded" />
-              <span>Fill</span>
-            </label>
-          </div>
-        </div>
-      </div>
-    </div>
+/* ---------- history ---------- */
+function push() { S.undo.push(JSON.stringify(S.edits)); if (S.undo.length > 50) S.undo.shift(); S.redo = []; dirty = true; hist(); }
+function hist() { $('undo').disabled = !S.undo.length; $('redo').disabled = !S.redo.length; }
+async function travel(from, to) {
+  if (!from.length) return;
+  to.push(JSON.stringify(S.edits)); S.edits = JSON.parse(from.pop()); S.sel = null;
+  hist(); await render(); ui();
+}
 
-    <div id="mobileBoxFormatControls" class="hidden space-y-2">
-      <label class="block text-[10px] text-slate-400">Cover / Ink Color</label>
-      <div class="flex items-center gap-2 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5">
-        <input type="color" id="mSheetBoxColor" class="w-6 h-6 rounded bg-transparent border-0 cursor-pointer" />
-        <span id="mSheetBoxColorHex" class="text-xs font-mono text-slate-200">#FFFFFF</span>
-      </div>
-    </div>
-  </div>
+/* ---------- loading ---------- */
+async function load(bytes, name) {
+  try {
+    const doc = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+    Object.assign(S, { bytes, pdf: doc, name, n: doc.numPages, page: 1, det: {}, edits: {}, sel: null, undo: [], redo: [] });
+    dirty = false; hist();
+    $('empty').hidden = true; $('stage').hidden = false; $('close').hidden = false;
+    await fit(); thumbs(); setTool('select');
+  } catch (e) { console.error(e); toast('Could not open this PDF (it may be damaged or password-protected).', 'error'); }
+}
+function closeDoc() {
+  if (dirty && !confirm('Close this document? Unsaved edits will be lost.')) return;
+  Object.assign(S, { pdf: null, bytes: null, n: 0, page: 1, det: {}, edits: {}, sel: null, undo: [], redo: [] });
+  dirty = false; $('stage').hidden = true; $('empty').hidden = false; $('close').hidden = true; $('thumbs').innerHTML = ''; hist(); ui();
+}
+async function fit() {
+  const p = await S.pdf.getPage(S.page);
+  S.scale = Math.max(.4, Math.min(2.2, +(($('ws').clientWidth - 48) / p.getViewport({ scale: 1 }).width).toFixed(2)));
+  await render();
+}
 
-  <!-- MOBILE THUMB-REACHABLE FLOATING QUICK BAR (Appears Immediately on Select / Inline Edit) -->
-  <div id="mobileQuickThumbBar" class="hidden lg:hidden fixed bottom-14 left-2 right-2 z-40 bg-slate-900/95 backdrop-blur-md border border-slate-700/90 rounded-2xl shadow-2xl px-2.5 py-1.5 flex items-center gap-1.5">
-    <select id="mQuickFontSelect" class="font-family-select flex-1 min-w-0 rounded-xl bg-slate-950 border border-slate-700 px-2 py-1.5 text-xs text-white truncate" title="Font Family"></select>
+/* ---------- rendering ---------- */
+async function render() {
+  if (!S.pdf) return;
+  const my = ++rid;
+  if (task) { task.cancel(); try { await task.promise; } catch {} }
+  const page = await S.pdf.getPage(S.page);
+  if (my !== rid) return;
+  const vp = page.getViewport({ scale: S.scale }), dpr = window.devicePixelRatio || 1, cv = $('cv');
+  cv.width = Math.floor(vp.width * dpr); cv.height = Math.floor(vp.height * dpr);
+  cv.style.width = vp.width + 'px'; cv.style.height = vp.height + 'px';
+  const st = $('stage'); st.style.width = vp.width + 'px'; st.style.height = vp.height + 'px';
+  const ic = $('ic'); ic.width = vp.width; ic.height = vp.height;
+  task = page.render({ canvasContext: cv.getContext('2d', { willReadFrequently: true }), viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null });
+  try { await task.promise; } catch { return; }
+  if (my !== rid) return;
+  if (!S.det[S.page]) await detect(page);
+  if (my !== rid) return;
+  edits().forEach(eraseSource);
+  boxes(); overlays(); ui();
+}
 
-    <div id="mQuickSizeGroup" class="flex items-center bg-slate-950 border border-slate-700 rounded-xl shrink-0">
-      <button id="mQuickSizeDecBtn" class="px-2 py-1 text-xs font-bold text-slate-200 active:bg-slate-800 rounded-l-xl cursor-pointer" title="Decrease Size">−</button>
-      <span id="mQuickSizeLabel" class="px-1.5 text-[11px] font-mono text-indigo-300 min-w-[26px] text-center">12</span>
-      <button id="mQuickSizeIncBtn" class="px-2 py-1 text-xs font-bold text-slate-200 active:bg-slate-800 rounded-r-xl cursor-pointer" title="Increase Size">+</button>
-    </div>
+async function detect(page) {
+  const vp = page.getViewport({ scale: 1 }), tc = await page.getTextContent(), raw = [];
+  for (const i of tc.items) {
+    if (!i.str || !i.str.trim()) continue;
+    const t = pdfjsLib.Util.transform(vp.transform, i.transform), fs = Math.hypot(t[2], t[3]) || 11;
+    raw.push({ text: i.str, x: t[4], base: t[5], fs, w: Math.max(i.width || 0, 4), fk: i.fontName, ...fontInfo(page, i.fontName, tc.styles) });
+  }
+  raw.sort((a, b) => a.base - b.base || a.x - b.x);
+  const rows = [];
+  for (const i of raw) {
+    const r = rows.find(r => Math.abs(r.base - i.base) <= Math.max(2, r.fs * .3));
+    r ? r.items.push(i) : rows.push({ base: i.base, fs: i.fs, items: [i] });
+  }
+  const blocks = [];
+  for (const r of rows) {
+    r.items.sort((a, b) => a.x - b.x);
+    let cur = null;
+    for (const i of r.items) {
+      if (cur && cur.fk === i.fk && Math.abs(cur.fs - i.fs) < .5 && !BUL.test(cur.text) && !BUL.test(i.text) && i.x - (cur.x + cur.w) <= cur.fs * 1.2) {
+        const gap = i.x - (cur.x + cur.w);
+        cur.text += (gap > cur.fs * .15 && !cur.text.endsWith(' ') && !i.text.startsWith(' ') ? ' ' : '') + i.text;
+        cur.w = i.x + i.w - cur.x;
+      } else blocks.push(cur = { id: uid('d'), text: i.text, x: i.x, w: i.w, fs: i.fs, base: i.base, fk: i.fk, font: i.font, bold: i.bold, italic: i.italic });
+    }
+  }
+  S.det[S.page] = blocks.map(b => ({ ...b, y: b.base - b.fs, h: b.fs * 1.2 }));
+}
 
-    <label class="w-8 h-8 rounded-xl bg-slate-950 border border-slate-700 flex items-center justify-center shrink-0 cursor-pointer overflow-hidden" title="Color">
-      <input type="color" id="mQuickColorInput" class="w-9 h-9 bg-transparent border-0 cursor-pointer" />
-    </label>
+const BUL = /^\s*[•·▪●◦‣∙*\-–]\s*$/;
+function fontInfo(page, name, styles) {
+  let n = '', b = false, i = false;
+  try { if (page.commonObjs.has(name)) { const f = page.commonObjs.get(name); n = f.name || ''; b = !!f.bold; i = !!f.italic; } } catch {}
+  n = n.replace(/^[A-Z]{6}\+/, '') || ((styles[name] || {}).fontFamily || '');
+  b = b || /bold|black|heavy|semibold|demi/i.test(n); i = i || /italic|oblique/i.test(n);
+  const font = /courier|mono|consol|typewriter/i.test(n) ? 'Courier' : (/times|serif|georgia|garamond|minion|palatino|cambria|roman/i.test(n) && !/sans/i.test(n)) ? 'TimesRoman' : 'Helvetica';
+  return { font, bold: b, italic: i };
+}
 
-    <button id="mQuickMoreBtn" class="px-2.5 py-1.5 rounded-xl bg-indigo-600/25 border border-indigo-500/40 text-indigo-200 text-[11px] font-semibold shrink-0 cursor-pointer">
-      Style
-    </button>
+function boxes() {
+  const L = $('det'); L.innerHTML = '';
+  const on = S.tool === 'edit'; L.style.pointerEvents = on ? 'auto' : 'none';
+  if (!on) return;
+  const used = new Set(edits().map(i => i.srcId).filter(Boolean));
+  for (const b of S.det[S.page] || []) {
+    if (used.has(b.id)) continue;
+    const d = document.createElement('div'); d.className = 'dbox'; d.title = b.text;
+    Object.assign(d.style, { left: b.x * S.scale + 'px', top: b.y * S.scale + 'px', width: b.w * S.scale + 'px', height: b.h * S.scale + 'px' });
+    d.onclick = e => { e.stopPropagation(); replaceText(b); };
+    L.appendChild(d);
+  }
+}
 
-    <button id="mQuickDeleteBtn" class="p-1.5 rounded-xl bg-rose-500/15 text-rose-400 shrink-0 cursor-pointer" title="Delete">
-      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-      </svg>
-    </button>
-  </div>
+function sample(b) {
+  try {
+    const cv = $('cv'), ctx = cv.getContext('2d'), s = S.scale * (window.devicePixelRatio || 1);
+    const x = Math.max(0, Math.floor(b.x * s)), y = Math.max(0, Math.floor(b.y * s));
+    const w = Math.min(cv.width - x, Math.max(4, Math.ceil(b.w * s))), h = Math.min(cv.height - y, Math.max(4, Math.ceil(b.h * s)));
+    const d = ctx.getImageData(x, y, w, h).data, buckets = new Map();
+    const add = (px, py) => { const k = (py * w + px) * 4, key = [d[k] >> 3, d[k + 1] >> 3, d[k + 2] >> 3].join(); const e = buckets.get(key) || { n: 0, r: d[k], g: d[k + 1], b: d[k + 2] }; e.n++; buckets.set(key, e); };
+    for (let i = 0; i < w; i++) { add(i, 0); add(i, h - 1); }
+    for (let j = 0; j < h; j++) { add(0, j); add(w - 1, j); }
+    let bg = { n: 0, r: 255, g: 255, b: 255 }; buckets.forEach(e => { if (e.n > bg.n) bg = e; });
+    let best = -1, tx = [15, 23, 42];
+    for (let i = 0; i < d.length; i += 4) { const dist = Math.hypot(d[i] - bg.r, d[i + 1] - bg.g, d[i + 2] - bg.b); if (dist > best) { best = dist; tx = [d[i], d[i + 1], d[i + 2]]; } }
+    if (best < 28) tx = (bg.r * .3 + bg.g * .59 + bg.b * .11) < 128 ? [255, 255, 255] : [15, 23, 42];
+    const hex = a => '#' + a.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+    return { bg: hex([bg.r, bg.g, bg.b]), text: hex(tx) };
+  } catch { return { bg: '#ffffff', text: '#000000' }; }
+}
 
-  <!-- MOBILE BOTTOM QUICK-ACTION STRIP -->
-  <nav id="mobileBottomBar" class="lg:hidden h-14 bg-white text-slate-800 border-t border-slate-200 px-1 flex items-center justify-around shrink-0 z-35">
-    <button id="mBarFormatBtn" class="flex-1 flex flex-col items-center justify-center py-1 active:bg-slate-100 rounded-lg cursor-pointer">
-      <span class="w-5 h-5 mb-0.5 inline-flex items-center justify-center border border-slate-800 rounded text-[11px] font-bold">T</span>
-      <span class="text-[10px] font-medium">Format</span>
-    </button>
+function eraseSource(it) {
+  if (!it.src) return;
+  const cv = $('cv'), ctx = cv.getContext('2d'), s = S.scale * (window.devicePixelRatio || 1);
+  ctx.fillStyle = it.bg; ctx.fillRect(Math.floor(it.src.x * s) - 1, Math.floor(it.src.y * s) - 1, Math.ceil(it.src.w * s) + 2, Math.ceil(it.src.h * s) + 2);
+}
 
-    <button id="mBarFontBtn" class="flex-1 flex flex-col items-center justify-center py-1 active:bg-slate-100 rounded-lg cursor-pointer">
-      <span class="h-5 mb-0.5 inline-flex items-center justify-center text-base font-serif font-semibold">A</span>
-      <span class="text-[10px] font-medium">Font</span>
-    </button>
+function replaceText(b) {
+  push();
+  const c = sample(b);
+  const it = { id: uid('t'), type: 'text', srcId: b.id, src: { x: b.x, y: b.y, w: b.w, h: b.h }, x: b.x, y: b.y, w: b.w + 6, h: b.h, text: b.text, font: b.font, fs: Math.max(6, Math.round(b.fs * 10) / 10), bold: b.bold, italic: b.italic, nowrap: true, color: c.text, bg: c.bg, bgOn: false, editing: true };
+  edits().push(it); S.sel = it.id; eraseSource(it); boxes(); overlays(); ui();
+}
 
-    <button id="mBarIncSizeBtn" class="flex-1 flex flex-col items-center justify-center py-1 active:bg-slate-100 rounded-lg cursor-pointer">
-      <span class="h-5 mb-0.5 inline-flex items-center justify-center text-sm font-semibold">A<sup class="text-[10px]">+</sup></span>
-      <span class="text-[10px] font-medium">Increase Size</span>
-    </button>
+/* ---------- overlays ---------- */
+function overlays() {
+  const L = $('ov'), s = S.scale; L.innerHTML = '';
+  for (const it of edits()) {
+    const e = document.createElement('div');
+    e.className = 'ov' + (it.id === S.sel ? ' sel' : '') + (it.editing ? ' ed' : '');
+    Object.assign(e.style, { left: it.x * s + 'px', top: it.y * s + 'px', width: it.w * s + 'px', height: it.h * s + 'px' });
+    if (it.type === 'text') {
+      Object.assign(e.style, { fontFamily: FONTS[it.font], fontSize: it.fs * s + 'px', fontWeight: it.bold ? 700 : 400, fontStyle: it.italic ? 'italic' : 'normal', color: it.color, background: it.bgOn ? it.bg : 'transparent' });
+      const t = document.createElement('div'); t.className = 'tx'; t.textContent = it.text; if (it.nowrap) t.style.whiteSpace = 'pre'; e.appendChild(t);
+      if (it.editing) wireEditor(it, e, t);
+      else e.ondblclick = ev => { ev.stopPropagation(); startEdit(it); };
+    } else if (it.type === 'mask') e.style.background = it.color;
+    else if (it.type === 'draw') {
+      const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), pl = document.createElementNS(ns, 'polyline');
+      svg.setAttribute('viewBox', `0 0 ${it.w} ${it.h}`); svg.setAttribute('preserveAspectRatio', 'none');
+      pl.setAttribute('points', it.points.map(p => p.x + ',' + p.y).join(' '));
+      for (const [k, v] of Object.entries({ fill: 'none', stroke: it.color, 'stroke-width': it.sw, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) pl.setAttribute(k, v);
+      svg.appendChild(pl); e.appendChild(svg);
+    } else if (it.type === 'image') { const im = document.createElement('img'); im.src = it.data; e.appendChild(im); }
+    const h = document.createElement('div'); h.className = 'rh'; e.appendChild(h);
+    resizer(h, e, it); mover(e, it);
+    L.appendChild(e);
+  }
+}
 
-    <button id="mBarDecSizeBtn" class="flex-1 flex flex-col items-center justify-center py-1 active:bg-slate-100 rounded-lg cursor-pointer">
-      <span class="h-5 mb-0.5 inline-flex items-center justify-center text-sm font-semibold">A<sup class="text-[10px]">−</sup></span>
-      <span class="text-[10px] font-medium">Decrease Size</span>
-    </button>
+function startEdit(it) { push(); it.editing = true; S.sel = it.id; overlays(); ui(); }
 
-    <button id="mBarKeyboardBtn" class="flex-1 flex flex-col items-center justify-center py-1 active:bg-slate-100 rounded-lg cursor-pointer">
-      <svg class="w-5 h-5 mb-0.5 text-slate-800" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-        <rect x="2" y="5" width="20" height="14" rx="2" />
-        <path stroke-linecap="round" d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8" />
-      </svg>
-      <span class="text-[10px] font-medium">Keyboard</span>
-    </button>
-  </nav>
+function wireEditor(it, e, t) {
+  t.contentEditable = 'plaintext-only';
+  if (t.contentEditable !== 'plaintext-only') t.contentEditable = 'true';
+  const read = () => t.innerText.replace(/\n$/, '');
+  // The box stays exactly as-is while typing; it only fits itself to the text once editing ends.
+  t.oninput = () => { it.text = read(); dirty = true; };
+  t.onblur = () => {
+    if (!it.editing) return; it.editing = false;
+    if (it.nowrap) it.w = Math.max(it.w, Math.ceil(t.scrollWidth / S.scale) + 4);
+    it.h = Math.max(it.h, Math.ceil(t.scrollHeight / S.scale)); overlays(); ui();
+  };
+  t.onkeydown = ev => { if (ev.key === 'Escape') { ev.preventDefault(); t.blur(); } ev.stopPropagation(); };
+  setTimeout(() => { t.focus(); const r = document.createRange(); r.selectNodeContents(t); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }, 0);
+}
 
-  <script>
-    (() => {
-      'use strict';
+function mover(e, it) {
+  e.addEventListener('pointerdown', ev => {
+    if (it.editing || ev.target.classList.contains('rh')) return;
+    ev.stopPropagation();
+    if (S.sel !== it.id) { S.sel = it.id; $('ov').querySelectorAll('.sel').forEach(n => n.classList.remove('sel')); e.classList.add('sel'); ui(); }
+    e.setPointerCapture(ev.pointerId);
+    const sx = ev.clientX, sy = ev.clientY, ox = it.x, oy = it.y; let moved = false;
+    const mv = m => {
+      const dx = (m.clientX - sx) / S.scale, dy = (m.clientY - sy) / S.scale;
+      if (!moved && Math.hypot(dx, dy) > 2) { push(); moved = true; }
+      if (moved) { it.x = Math.max(0, Math.round(ox + dx)); it.y = Math.max(0, Math.round(oy + dy)); e.style.left = it.x * S.scale + 'px'; e.style.top = it.y * S.scale + 'px'; }
+    };
+    const up = () => { e.removeEventListener('pointermove', mv); e.removeEventListener('pointerup', up); e.removeEventListener('pointercancel', up); };
+    e.addEventListener('pointermove', mv); e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up);
+  });
+}
 
-      // Configure PDF.js worker
-      if (window.pdfjsLib) {
-        pdfjsLib.GlobalWorkerOptions.workerSrc =
-          'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-      }
+function resizer(h, e, it) {
+  h.addEventListener('pointerdown', ev => {
+    ev.stopPropagation(); ev.preventDefault(); push(); h.setPointerCapture(ev.pointerId);
+    const sx = ev.clientX, sy = ev.clientY, w0 = it.w, h0 = it.h;
+    const mv = m => {
+      it.w = Math.max(12, Math.round(w0 + (m.clientX - sx) / S.scale)); it.h = Math.max(12, Math.round(h0 + (m.clientY - sy) / S.scale));
+      e.style.width = it.w * S.scale + 'px'; e.style.height = it.h * S.scale + 'px';
+    };
+    const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); };
+    h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up);
+  });
+}
 
-      // =========================================================================
-      // 1. FONT CATALOG (3 Standard PDF Fonts + 13 Google TTF Fonts)
-      // =========================================================================
-      const FONT_CATALOG = [
-        { id: 'Helvetica', label: 'Helvetica (Sans-Serif)', css: "'Inter', Helvetica, Arial, sans-serif", standard: true },
-        { id: 'TimesRoman', label: 'Times New Roman (Serif)', css: "'Times New Roman', Times, serif", standard: true },
-        { id: 'Courier', label: 'Courier (Monospace)', css: "'Courier New', Courier, monospace", standard: true },
-        { id: 'Inter', label: 'Inter', css: "'Inter', sans-serif", url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf' },
-        { id: 'DMSans', label: 'DM Sans', css: "'DM Sans', sans-serif", url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/dmsans/DMSans%5Bopsz%2Cwght%5D.ttf' },
-        { id: 'Poppins', label: 'Poppins', css: "'Poppins', sans-serif", url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/poppins/Poppins-Regular.ttf' },
-        { id: 'Montserrat', label: 'Montserrat', css: "'Montserrat', sans-serif", url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/montserrat/Montserrat%5Bwght%5D.ttf' },
-        { id: 'Lato', label: 'Lato', css: "'Lato', sans-serif", url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/lato/Lato-Regular.ttf' },
-        { id: 'Raleway', label: 'Raleway', css: "'Raleway', sans-serif", url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/raleway/Raleway%5Bwght%5D.ttf' },
-        { id: 'PlayfairDisplay', label: 'Playfair Display', css: "'Playfair Display', serif", url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/playfairdisplay/PlayfairDisplay%5Bwght%5D.ttf' },
-        { id: 'Merriweather', label: 'Merriweather', css: "'Merriweather', serif", url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/merriweather/Merriweather%5Bopsz%2Cwdth%2Cwght%5D.ttf' },
-        { id: 'CormorantGaramond', label: 'Cormorant Garamond', css: "'Cormorant Garamond', serif", url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/cormorantgaramond/CormorantGaramond-Regular.ttf' },
-        { id: 'Oswald', label: 'Oswald', css: "'Oswald', sans-serif", url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/oswald/Oswald%5Bwght%5D.ttf' },
-        { id: 'FiraCode', label: 'Fira Code', css: "'Fira Code', monospace", url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/firacode/FiraCode%5Bwght%5D.ttf' },
-        { id: 'JetBrainsMono', label: 'JetBrains Mono', css: "'JetBrains Mono', monospace", url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf' },
-        { id: 'Caveat', label: 'Caveat (Handwriting)', css: "'Caveat', cursive", url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/caveat/Caveat%5Bwght%5D.ttf' },
-      ];
+/* ---------- tools & page gestures ---------- */
+function setTool(t) {
+  if (t === 'image') { if (!S.pdf) return toast('Open a PDF first.', 'error'); $('imgIn').click(); return; }
+  S.tool = t;
+  document.querySelectorAll('#tools .btn').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
+  $('penset').hidden = t !== 'draw'; $('maskset').hidden = t !== 'mask';
+  $('hint').textContent = S.pdf ? HINTS[t] : 'Open a PDF or load the sample to begin.';
+  const cap = ['add', 'mask', 'draw'].includes(t);
+  $('ic').style.pointerEvents = cap ? 'auto' : 'none'; $('ic').style.cursor = t === 'add' ? 'text' : 'crosshair';
+  boxes();
+}
 
-      const fontBytesCache = {};
+function gestures() {
+  const c = $('ic'), x = c.getContext('2d'); let g = null;
+  const pos = e => { const r = c.getBoundingClientRect(); return { x: Math.max(0, Math.min(r.width, e.clientX - r.left)), y: Math.max(0, Math.min(r.height, e.clientY - r.top)) }; };
+  c.addEventListener('pointerdown', e => {
+    if (!S.pdf) return; const p = pos(e);
+    if (S.tool === 'add') { push(); const it = { id: uid('t'), type: 'text', x: Math.round(p.x / S.scale), y: Math.round(p.y / S.scale), w: 160, h: 24, text: 'New text', font: 'Helvetica', fs: 14, bold: false, italic: false, color: '#0f172a', bg: '#ffffff', bgOn: false, editing: true }; edits().push(it); S.sel = it.id; setTool('select'); overlays(); ui(); return; }
+    g = { p0: p, pts: [p] }; c.setPointerCapture(e.pointerId);
+  });
+  c.addEventListener('pointermove', e => {
+    if (!g) return; const p = pos(e); x.clearRect(0, 0, c.width, c.height);
+    if (S.tool === 'mask') { x.fillStyle = S.mask; x.fillRect(Math.min(g.p0.x, p.x), Math.min(g.p0.y, p.y), Math.abs(p.x - g.p0.x), Math.abs(p.y - g.p0.y)); x.strokeStyle = '#6366f1'; x.setLineDash([4, 3]); x.strokeRect(Math.min(g.p0.x, p.x), Math.min(g.p0.y, p.y), Math.abs(p.x - g.p0.x), Math.abs(p.y - g.p0.y)); x.setLineDash([]); g.p1 = p; }
+    else { g.pts.push(p); x.strokeStyle = S.pen; x.lineWidth = S.penW * S.scale; x.lineCap = x.lineJoin = 'round'; x.beginPath(); g.pts.forEach((q, i) => i ? x.lineTo(q.x, q.y) : x.moveTo(q.x, q.y)); x.stroke(); }
+  });
+  const end = () => {
+    if (!g) return; x.clearRect(0, 0, c.width, c.height); const s = S.scale; let it = null;
+    if (S.tool === 'mask' && g.p1) {
+      const w = Math.abs(g.p1.x - g.p0.x) / s, h = Math.abs(g.p1.y - g.p0.y) / s;
+      if (w >= 4 && h >= 4) it = { id: uid('m'), type: 'mask', x: Math.round(Math.min(g.p0.x, g.p1.x) / s), y: Math.round(Math.min(g.p0.y, g.p1.y) / s), w: Math.round(w), h: Math.round(h), color: S.mask };
+    } else if (S.tool === 'draw' && g.pts.length > 1) {
+      const pad = S.penW, xs = g.pts.map(p => p.x / s), ys = g.pts.map(p => p.y / s), mx = Math.min(...xs) - pad, my = Math.min(...ys) - pad;
+      it = { id: uid('d'), type: 'draw', x: mx, y: my, w: Math.max(...xs) + pad - mx, h: Math.max(...ys) + pad - my, points: g.pts.map(p => ({ x: p.x / s - mx, y: p.y / s - my })), color: S.pen, sw: S.penW };
+    }
+    g = null;
+    if (it) { push(); edits().push(it); S.sel = it.id; if (it.type === 'mask') setTool('select'); overlays(); ui(); }
+  };
+  c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+}
 
-      function getFontMeta(fontId) {
-        return FONT_CATALOG.find((f) => f.id === fontId) || FONT_CATALOG[0];
-      }
+/* ---------- selection bar & UI ---------- */
+function ui() {
+  const has = !!S.pdf, it = selItem();
+  $('name').textContent = has ? S.name : 'No document'; $('pg').textContent = `${has ? S.page : 0} / ${S.n}`;
+  $('zl').textContent = Math.round(S.scale * 100) + '%';
+  $('prev').disabled = !has || S.page <= 1; $('next').disabled = !has || S.page >= S.n;
+  ['zo', 'zi', 'fit', 'exp'].forEach(i => $(i).disabled = !has);
+  document.querySelectorAll('.thumb').forEach(b => b.classList.toggle('on', +b.dataset.p === S.page));
+  $('fb').hidden = !it;
+  if (!it) return;
+  const txt = it.type === 'text';
+  $('fType').textContent = { text: it.src ? 'Replaced text' : 'Text', mask: 'Whiteout', draw: 'Drawing', image: 'Image' }[it.type];
+  $('tf').hidden = !txt; $('cf').hidden = txt || it.type === 'image';
+  if (txt) { $('fFont').value = it.font; $('fSize').value = it.fs; $('fB').classList.toggle('on', it.bold); $('fI').classList.toggle('on', it.italic); $('fText').value = it.color; $('fFill').value = it.bg; $('fFillOn').checked = it.bgOn; }
+  else $('fColor').value = it.color;
+}
 
-      function populateFontSelects() {
-        document.querySelectorAll('.font-family-select').forEach((select) => {
-          select.innerHTML = '';
-          FONT_CATALOG.forEach((font) => {
-            const opt = document.createElement('option');
-            opt.value = font.id;
-            opt.textContent = font.label;
-            select.appendChild(opt);
-          });
-        });
-      }
+function change(fn, undo = true) { const it = selItem(); if (!it) return; if (undo) push(); fn(it); overlays(); ui(); }
 
-      // =========================================================================
-      // 2. APPLICATION STATE & DOM REFERENCES
-      // =========================================================================
-      const state = {
-        pdfBytes: null,
-        pdfJsDoc: null,
-        fileName: '',
-        totalPages: 0,
-        currentPage: 1,
-        scale: window.innerWidth < 640 ? 0.65 : 1.25,
-        activeTool: 'select',
-        detectedTextByPage: {},
-        editsByPage: {},
-        selectedId: null,
-        clipboardItem: null,
-        penColor: '#0f172a',
-        penWidth: 2.5,
-        defaultMaskColor: '#ffffff',
-        undoStack: [],
-        redoStack: [],
-        isDrawing: false,
-        drawPoints: [],
-        isWhiteoutDragging: false,
-        dragStart: null,
-      };
+async function removeSel() {
+  const it = selItem(); if (!it) return; push();
+  S.edits[S.page] = edits().filter(i => i.id !== it.id); S.sel = null;
+  it.src ? await render() : (overlays(), ui());
+}
+function dup() {
+  const it = selItem(); if (!it) return; push();
+  const c = JSON.parse(JSON.stringify(it)); c.id = uid('c'); delete c.src; delete c.srcId; c.x += 14; c.y += 14; c.editing = false;
+  edits().push(c); S.sel = c.id; overlays(); ui();
+}
 
-      const els = {
-        toastContainer: document.getElementById('toastContainer'),
-        pdfFileInput: document.getElementById('pdfFileInput'),
-        imageFileInput: document.getElementById('imageFileInput'),
-        openPdfBtn: document.getElementById('openPdfBtn'),
-        loadSampleBtn: document.getElementById('loadSampleBtn'),
-        closeDocBtn: document.getElementById('closeDocBtn'),
-        heroOpenBtn: document.getElementById('heroOpenBtn'),
-        heroSampleBtn: document.getElementById('heroSampleBtn'),
-        exportPdfBtn: document.getElementById('exportPdfBtn'),
-        undoBtn: document.getElementById('undoBtn'),
-        redoBtn: document.getElementById('redoBtn'),
-        fileNameBadge: document.getElementById('fileNameBadge'),
-        prevPageBtn: document.getElementById('prevPageBtn'),
-        nextPageBtn: document.getElementById('nextPageBtn'),
-        currentPageLabel: document.getElementById('currentPageLabel'),
-        totalPagesLabel: document.getElementById('totalPagesLabel'),
-        zoomOutBtn: document.getElementById('zoomOutBtn'),
-        zoomInBtn: document.getElementById('zoomInBtn'),
-        zoomFitBtn: document.getElementById('zoomFitBtn'),
-        zoomLabel: document.getElementById('zoomLabel'),
-        rotatePageBtn: document.getElementById('rotatePageBtn'),
-        deletePageBtn: document.getElementById('deletePageBtn'),
-        pagesDrawer: document.getElementById('pagesDrawer'),
-        mobileDrawerBackdrop: document.getElementById('mobileDrawerBackdrop'),
-        togglePagesDrawerBtn: document.getElementById('togglePagesDrawerBtn'),
-        closePagesDrawerBtn: document.getElementById('closePagesDrawerBtn'),
-        thumbnailList: document.getElementById('thumbnailList'),
-        thumbCountBadge: document.getElementById('thumbCountBadge'),
-        workspaceScroll: document.getElementById('workspaceScroll'),
-        emptyState: document.getElementById('emptyState'),
-        pageStageContainer: document.getElementById('pageStageContainer'),
-        pdfRenderCanvas: document.getElementById('pdfRenderCanvas'),
-        detectedTextLayer: document.getElementById('detectedTextLayer'),
-        overlayLayer: document.getElementById('overlayLayer'),
-        interactionCanvas: document.getElementById('interactionCanvas'),
-        activeToolBadge: document.getElementById('activeToolBadge'),
-        modeTipBox: document.getElementById('modeTipBox'),
-        penSettingsPanel: document.getElementById('penSettingsPanel'),
-        penColorInput: document.getElementById('penColorInput'),
-        penWidthInput: document.getElementById('penWidthInput'),
-        penWidthLabel: document.getElementById('penWidthLabel'),
-        whiteoutSettingsPanel: document.getElementById('whiteoutSettingsPanel'),
-        defaultMaskColorInput: document.getElementById('defaultMaskColorInput'),
-        elementInspector: document.getElementById('elementInspector'),
-        noSelectionPlaceholder: document.getElementById('noSelectionPlaceholder'),
-        selectedElementTypeLabel: document.getElementById('selectedElementTypeLabel'),
-        duplicateSelectedBtn: document.getElementById('duplicateSelectedBtn'),
-        deleteSelectedBtn: document.getElementById('deleteSelectedBtn'),
-        textPropsSection: document.getElementById('textPropsSection'),
-        boxPropsSection: document.getElementById('boxPropsSection'),
-        propTextContent: document.getElementById('propTextContent'),
-        propFontFamily: document.getElementById('propFontFamily'),
-        propFontSize: document.getElementById('propFontSize'),
-        propBoldBtn: document.getElementById('propBoldBtn'),
-        propItalicBtn: document.getElementById('propItalicBtn'),
-        propTextColor: document.getElementById('propTextColor'),
-        propTextColorHex: document.getElementById('propTextColorHex'),
-        propBgColor: document.getElementById('propBgColor'),
-        propBgEnabled: document.getElementById('propBgEnabled'),
-        propBoxColor: document.getElementById('propBoxColor'),
-        propBoxColorHex: document.getElementById('propBoxColorHex'),
-        propPosX: document.getElementById('propPosX'),
-        propPosY: document.getElementById('propPosY'),
-        propWidth: document.getElementById('propWidth'),
-        propHeight: document.getElementById('propHeight'),
-        // Mobile UI elements
-        mobileContextMenu: document.getElementById('mobileContextMenu'),
-        mCtxEditBtn: document.getElementById('mCtxEditBtn'),
-        mCtxCopyBtn: document.getElementById('mCtxCopyBtn'),
-        mCtxCutBtn: document.getElementById('mCtxCutBtn'),
-        mCtxFormatBtn: document.getElementById('mCtxFormatBtn'),
-        mCtxIncSizeBtn: document.getElementById('mCtxIncSizeBtn'),
-        mCtxDecSizeBtn: document.getElementById('mCtxDecSizeBtn'),
-        mCtxDeleteBtn: document.getElementById('mCtxDeleteBtn'),
-        mobileFormatSheet: document.getElementById('mobileFormatSheet'),
-        mobileFormatTitle: document.getElementById('mobileFormatTitle'),
-        closeMobileFormatSheetBtn: document.getElementById('closeMobileFormatSheetBtn'),
-        mobileTextFormatControls: document.getElementById('mobileTextFormatControls'),
-        mobileBoxFormatControls: document.getElementById('mobileBoxFormatControls'),
-        mSheetFontFamily: document.getElementById('mSheetFontFamily'),
-        mSheetBoldBtn: document.getElementById('mSheetBoldBtn'),
-        mSheetItalicBtn: document.getElementById('mSheetItalicBtn'),
-        mSheetTextColor: document.getElementById('mSheetTextColor'),
-        mSheetTextColorHex: document.getElementById('mSheetTextColorHex'),
-        mSheetBgColor: document.getElementById('mSheetBgColor'),
-        mSheetBgEnabled: document.getElementById('mSheetBgEnabled'),
-        mSheetBoxColor: document.getElementById('mSheetBoxColor'),
-        mSheetBoxColorHex: document.getElementById('mSheetBoxColorHex'),
-        mobileQuickThumbBar: document.getElementById('mobileQuickThumbBar'),
-        mQuickFontSelect: document.getElementById('mQuickFontSelect'),
-        mQuickSizeGroup: document.getElementById('mQuickSizeGroup'),
-        mQuickSizeDecBtn: document.getElementById('mQuickSizeDecBtn'),
-        mQuickSizeLabel: document.getElementById('mQuickSizeLabel'),
-        mQuickSizeIncBtn: document.getElementById('mQuickSizeIncBtn'),
-        mQuickColorInput: document.getElementById('mQuickColorInput'),
-        mQuickMoreBtn: document.getElementById('mQuickMoreBtn'),
-        mQuickDeleteBtn: document.getElementById('mQuickDeleteBtn'),
-        mBarFormatBtn: document.getElementById('mBarFormatBtn'),
-        mBarFontBtn: document.getElementById('mBarFontBtn'),
-        mBarIncSizeBtn: document.getElementById('mBarIncSizeBtn'),
-        mBarDecSizeBtn: document.getElementById('mBarDecSizeBtn'),
-        mBarKeyboardBtn: document.getElementById('mBarKeyboardBtn'),
-      };
+/* ---------- custom fonts ---------- */
+function refreshFontOptions() {
+  const sel = $('fFont'); sel.innerHTML = '<option value="Helvetica">Helvetica</option><option value="TimesRoman">Times</option><option value="Courier">Courier</option>';
+  for (const [id, f] of Object.entries(S.fonts)) { const o = document.createElement('option'); o.value = 'c:' + id; o.textContent = f.name; sel.appendChild(o); }
+}
+async function addFont(file) {
+  const buf = await file.arrayBuffer(), id = Date.now().toString(36);
+  try { const ff = new FontFace('PS_' + id, buf.slice(0)); await ff.load(); document.fonts.add(ff); }
+  catch { return toast('That font file could not be read.', 'error'); }
+  S.fonts[id] = { name: file.name.replace(/\.[^.]+$/, ''), bytes: new Uint8Array(buf) };
+  FONTS['c:' + id] = `"PS_${id}", sans-serif`; refreshFontOptions();
+  const it = selItem();
+  if (it && it.type === 'text') change(i => i.font = 'c:' + id); else ui();
+  toast(`Font "${S.fonts[id].name}" added — pick it from the font list.`, 'success');
+}
 
-      // =========================================================================
-      // 3. UTILITIES & INDEXEDDB SESSION PERSISTENCE
-      // =========================================================================
-      const SESSION_DB_NAME = 'pdf_studio_workspace_db';
-      const SESSION_STORE_NAME = 'sessions';
-      const SESSION_KEY = 'active_session_v1';
-      let saveSessionTimer = null;
+/* ---------- thumbnails ---------- */
+async function thumbs() {
+  const my = ++thumbRid, L = $('thumbs'); L.innerHTML = '';
+  for (let i = 1; i <= S.n; i++) {
+    const p = await S.pdf.getPage(i); if (my !== thumbRid) return;
+    const vp = p.getViewport({ scale: .25 }), b = document.createElement('button'), c = document.createElement('canvas');
+    b.className = 'thumb'; b.dataset.p = i; c.width = vp.width; c.height = vp.height; b.append(c, 'Page ' + i);
+    b.onclick = async () => { S.page = i; S.sel = null; await render(); };
+    L.appendChild(b); await p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+    ui();
+  }
+}
 
-      function uid(prefix = 'item') {
-        return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
-      }
+/* ---------- export ---------- */
+const mul = (a, b) => [a[0]*b[0]+a[1]*b[2], a[0]*b[1]+a[1]*b[3], a[2]*b[0]+a[3]*b[2], a[2]*b[1]+a[3]*b[3], a[4]*b[0]+a[5]*b[2]+b[4], a[4]*b[1]+a[5]*b[3]+b[5]];
 
-      function showToast(message, type = 'info') {
-        const toast = document.createElement('div');
-        const colors =
-          type === 'error'
-            ? 'bg-rose-950/95 border-rose-700 text-rose-100'
-            : type === 'success'
-            ? 'bg-emerald-950/95 border-emerald-700 text-emerald-100'
-            : 'bg-slate-900/95 border-slate-700 text-slate-100';
-        toast.className = `px-3.5 py-2 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md transition-opacity duration-200 ${colors}`;
-        toast.textContent = message;
-        els.toastContainer.appendChild(toast);
-        setTimeout(() => {
-          toast.classList.add('opacity-0');
-          setTimeout(() => toast.remove(), 220);
-        }, 2600);
-      }
+function tokenize(s) {
+  const t = [], n = s.length, ws = /[\s()<>\[\]{}\/%]/; let i = 0;
+  while (i < n) {
+    const c = s[i];
+    if (/\s/.test(c)) { i++; continue; }
+    if (c === '%') { while (i < n && s[i] !== '\n' && s[i] !== '\r') i++; continue; }
+    if (c === '(') { const st = i; let d = 1; i++; while (i < n && d > 0) { if (s[i] === '\\') { i += 2; continue; } if (s[i] === '(') d++; else if (s[i] === ')') d--; i++; } t.push({ k: 's', r: s.slice(st, i) }); continue; }
+    if (c === '<' && s[i + 1] === '<') { t.push({ k: 'd', r: '<<' }); i += 2; continue; }
+    if (c === '>' && s[i + 1] === '>') { t.push({ k: 'd', r: '>>' }); i += 2; continue; }
+    if (c === '<') { const st = i; while (i < n && s[i] !== '>') i++; i++; t.push({ k: 's', r: s.slice(st, i) }); continue; }
+    if (c === '[' || c === ']') { t.push({ k: 'a', r: c }); i++; continue; }
+    if (c === '/') { const st = i; i++; while (i < n && !ws.test(s[i])) i++; t.push({ k: 'n', r: s.slice(st, i) }); continue; }
+    const st = i; while (i < n && !ws.test(s[i])) i++;
+    const w = s.slice(st, i), num = /^[+-]?(\d+\.?\d*|\.\d+)$/.test(w);
+    t.push({ k: num ? 'v' : 'o', r: w, v: num ? parseFloat(w) : 0 });
+    if (i === st) i++;
+  }
+  return t;
+}
 
-      function openSessionDb() {
-        return new Promise((resolve) => {
-          if (!window.indexedDB) {
-            resolve(null);
-            return;
+// Removes text-showing operators whose origin lies in one of the rects; records which rects matched.
+function stripText(src, rects, hit) {
+  const tk = tokenize(src), out = []; let ops = [], ctm = [1,0,0,1,0,0], stack = [], tm = [1,0,0,1,0,0], tlm = [1,0,0,1,0,0], lead = 0;
+  for (const t of tk) {
+    if (t.k !== 'o') { ops.push(t); continue; }
+    const o = t.r, v = i => (ops[ops.length - i] || {}).v || 0;
+    if (o === 'q') stack.push(ctm.slice());
+    else if (o === 'Q') { if (stack.length) ctm = stack.pop(); }
+    else if (o === 'cm' && ops.length >= 6) ctm = mul(ops.slice(-6).map(x => x.v || 0), ctm);
+    else if (o === 'BT') { tm = [1,0,0,1,0,0]; tlm = [1,0,0,1,0,0]; }
+    else if (o === 'TL') lead = v(1);
+    else if (o === 'Td' || o === 'TD') { if (o === 'TD') lead = -v(1); tlm = mul([1,0,0,1,v(2),v(1)], tlm); tm = tlm.slice(); }
+    else if (o === 'Tm' && ops.length >= 6) { tm = ops.slice(-6).map(x => x.v || 0); tlm = tm.slice(); }
+    else if (o === 'T*' || o === "'" || o === '"') { tlm = mul([1,0,0,1,0,-lead], tlm); tm = tlm.slice(); }
+    if (['Tj', 'TJ', "'", '"'].includes(o)) {
+      const m = mul(tm, ctm), idx = rects.findIndex(r => m[4] >= r.x0 - 1.5 && m[4] < r.x1 - 2 && m[5] >= r.y0 - 1 && m[5] <= r.y1 + 1);
+      if (idx >= 0) { hit.add(idx); ops = []; continue; }
+    }
+    ops.forEach(p => out.push(p.r)); out.push(o); ops = [];
+  }
+  return out.join(' ');
+}
+
+function stripPage(doc, page, rects) {
+  const hit = new Set(), { PDFName, PDFArray, PDFRawStream, PDFNumber } = PDFLib, ctx = doc.context, H = page.getSize().height;
+  const pr = rects.map(r => ({ x0: r.x, x1: r.x + r.w, y0: H - r.y - r.h, y1: H - r.y }));
+  let c = page.node.get(PDFName.of('Contents')); if (!c) return hit;
+  const res = ctx.lookup(c), refs = res instanceof PDFArray ? Array.from({ length: res.size() }, (_, i) => res.get(i)) : [c];
+  for (const ref of refs) {
+    const so = ctx.lookup(ref); if (!(so instanceof PDFRawStream)) continue;
+    const f = so.dict.get(PDFName.of('Filter')), fs = f ? f.toString() : '', flate = /^\[?\s*\/FlateDecode\s*\]?$/.test(fs);
+    if (fs && !flate) continue;
+    try {
+      const raw = flate ? pako.inflate(so.contents) : so.contents;
+      const txt = new TextDecoder('latin1').decode(raw), cleaned = stripText(txt, pr, hit);
+      const b = new Uint8Array(cleaned.length); for (let k = 0; k < cleaned.length; k++) b[k] = cleaned.charCodeAt(k) & 255;
+      const out = flate ? pako.deflate(b) : b, d = so.dict.clone(ctx); d.set(PDFName.of('Length'), PDFNumber.of(out.length));
+      ctx.assign(ref, PDFRawStream.of(d, out));
+    } catch (e) { console.warn('Stream skipped', e); }
+  }
+  return hit;
+}
+
+const rgb01 = h => { const n = parseInt((h || '#000000').slice(1).padEnd(6, '0'), 16); return PDFLib.rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255); };
+const clean = s => String(s).replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/[^\n\x20-\x7E\xA0-\xFF\u2022\u20AC]/g, '?');
+function wrap(text, font, fs, maxW, raw) {
+  const out = [];
+  for (const para of (raw ? String(text) : clean(text)).split('\n')) {
+    let line = '';
+    for (const w of para.split(' ')) { const t = line ? line + ' ' + w : w; if (line && font.widthOfTextAtSize(t, fs) > maxW) { out.push(line); line = w; } else line = t; }
+    out.push(line);
+  }
+  return out;
+}
+
+async function exportPdf() {
+  if (!S.bytes) return;
+  document.activeElement?.blur?.(); edits().forEach(i => i.editing = false);
+  $('exp').disabled = true; toast('Exporting…');
+  try {
+    const L = PDFLib, doc = await L.PDFDocument.load(S.bytes, { ignoreEncryption: true }), cache = {};
+    const names = { Helvetica: ['Helvetica', 'HelveticaBold', 'HelveticaOblique', 'HelveticaBoldOblique'], TimesRoman: ['TimesRoman', 'TimesRomanBold', 'TimesRomanItalic', 'TimesRomanBoldItalic'], Courier: ['Courier', 'CourierBold', 'CourierOblique', 'CourierBoldOblique'] };
+    const getFont = async (f, b, i) => {
+      if (f[0] === 'c') { if (!cache[f]) { if (typeof fontkit === 'undefined') throw new Error('fontkit missing'); doc.registerFontkit(fontkit); cache[f] = await doc.embedFont(S.fonts[f.slice(2)].bytes, { subset: true }); } return cache[f]; }
+      const k = f + b + i; return cache[k] ||= await doc.embedFont(L.StandardFonts[names[f][(b ? 1 : 0) + (i ? 2 : 0)]]);
+    };
+    let fallback = 0;
+    for (const [pi, page] of doc.getPages().entries()) {
+      const items = S.edits[pi + 1] || []; if (!items.length) continue;
+      const H = page.getSize().height, srcs = items.filter(i => i.type === 'text' && i.src);
+      const hit = srcs.length ? stripPage(doc, page, srcs.map(i => i.src)) : new Set();
+      srcs.forEach((it, k) => { if (!hit.has(k)) { fallback++; page.drawRectangle({ x: it.src.x - 1, y: H - it.src.y - it.src.h - 1, width: it.src.w + 2, height: it.src.h + 2, color: rgb01(it.bg) }); } });
+      for (const it of items) {
+        if (it.type === 'mask') page.drawRectangle({ x: it.x, y: H - it.y - it.h, width: it.w, height: it.h, color: rgb01(it.color) });
+        else if (it.type === 'text') {
+          if (it.bgOn) page.drawRectangle({ x: it.x, y: H - it.y - it.h, width: it.w, height: it.h, color: rgb01(it.bg) });
+          const font = await getFont(it.font, it.bold, it.italic);
+          const lines = wrap(it.text || '', font, it.fs, it.nowrap ? 1e9 : Math.max(10, it.w - 4), it.font[0] === 'c');
+          for (const [k, ln] of lines.entries()) {
+            if (!ln) continue;
+            const o = { x: it.x + 2, y: H - it.y - it.fs * (1 + k * 1.2), size: it.fs, color: rgb01(it.color) };
+            try { page.drawText(ln, { ...o, font }); } catch { page.drawText(clean(ln), { ...o, font: await getFont('Helvetica', it.bold, it.italic) }); }
           }
-          try {
-            const req = indexedDB.open(SESSION_DB_NAME, 1);
-            req.onupgradeneeded = () => {
-              const db = req.result;
-              if (!db.objectStoreNames.contains(SESSION_STORE_NAME)) {
-                db.createObjectStore(SESSION_STORE_NAME);
-              }
-            };
-            req.onsuccess = () => resolve(req.result);
-            req.onerror = () => resolve(null);
-          } catch {
-            resolve(null);
-          }
-        });
-      }
-
-      function scheduleSessionSave() {
-        clearTimeout(saveSessionTimer);
-        saveSessionTimer = setTimeout(() => {
-          saveSessionSnapshot();
-        }, 350);
-      }
-
-      async function saveSessionSnapshot() {
-        if (!state.pdfBytes || !state.pdfJsDoc) return;
-        try {
-          const db = await openSessionDb();
-          if (!db) return;
-
-          const cleanEdits = {};
-          for (const [pageKey, items] of Object.entries(state.editsByPage)) {
-            cleanEdits[pageKey] = items.map((item) => ({
-              id: item.id,
-              type: item.type,
-              x: item.x,
-              y: item.y,
-              width: item.width,
-              height: item.height,
-              text: item.text,
-              fontFamily: item.fontFamily,
-              fontSize: item.fontSize,
-              bold: item.bold,
-              italic: item.italic,
-              color: item.color,
-              bgColor: item.bgColor,
-              bgEnabled: item.bgEnabled,
-              fillColor: item.fillColor,
-              points: item.points,
-              strokeWidth: item.strokeWidth,
-              imageDataUrl: item.imageDataUrl,
-              imageWidth: item.imageWidth,
-              imageHeight: item.imageHeight,
-              isEditingInline: false,
-            }));
-          }
-
-          await new Promise((resolve, reject) => {
-            const tx = db.transaction(SESSION_STORE_NAME, 'readwrite');
-            tx.objectStore(SESSION_STORE_NAME).put(
-              {
-                pdfBytes: new Uint8Array(state.pdfBytes),
-                fileName: state.fileName,
-                currentPage: state.currentPage,
-                scale: state.scale,
-                activeTool: state.activeTool,
-                editsByPage: cleanEdits,
-                savedAt: Date.now(),
-              },
-              SESSION_KEY
-            );
-            tx.oncomplete = () => resolve();
-            tx.onerror = () => reject(tx.error);
-          });
-        } catch (err) {
-          console.warn('Session save skipped:', err);
+        } else if (it.type === 'draw') {
+          for (let k = 1; k < it.points.length; k++) page.drawLine({ start: { x: it.x + it.points[k-1].x, y: H - it.y - it.points[k-1].y }, end: { x: it.x + it.points[k].x, y: H - it.y - it.points[k].y }, thickness: it.sw, color: rgb01(it.color), lineCap: L.LineCapStyle.Round });
+        } else if (it.type === 'image') {
+          const img = it.data.startsWith('data:image/png') ? await doc.embedPng(it.data) : await doc.embedJpg(it.data);
+          page.drawImage(img, { x: it.x, y: H - it.y - it.h, width: it.w, height: it.h });
         }
       }
-
-      async function restoreSessionSnapshot() {
-        try {
-          const db = await openSessionDb();
-          if (!db) return false;
-
-          const snapshot = await new Promise((resolve) => {
-            const tx = db.transaction(SESSION_STORE_NAME, 'readonly');
-            const req = tx.objectStore(SESSION_STORE_NAME).get(SESSION_KEY);
-            req.onsuccess = () => resolve(req.result || null);
-            req.onerror = () => resolve(null);
-          });
-
-          if (!snapshot || !snapshot.pdfBytes) return false;
-
-          state.currentPage = snapshot.currentPage || 1;
-          state.scale = snapshot.scale || (window.innerWidth < 640 ? 0.65 : 1.25);
-          state.editsByPage = snapshot.editsByPage || {};
-          state.selectedId = null;
-
-          await loadPdfFromBytes(snapshot.pdfBytes, snapshot.fileName || 'document.pdf', false);
-          if (snapshot.activeTool && snapshot.activeTool !== 'image') {
-            setActiveTool(snapshot.activeTool);
-          }
-          showToast(`Restored "${state.fileName}"`, 'success');
-          return true;
-        } catch (err) {
-          console.warn('Session restore skipped:', err);
-          return false;
-        }
-      }
-
-      async function clearSessionSnapshot() {
-        try {
-          const db = await openSessionDb();
-          if (!db) return;
-          await new Promise((resolve) => {
-            const tx = db.transaction(SESSION_STORE_NAME, 'readwrite');
-            tx.objectStore(SESSION_STORE_NAME).delete(SESSION_KEY);
-            tx.oncomplete = () => resolve();
-            tx.onerror = () => resolve();
-          });
-        } catch {
-          // Ignore storage cleanup errors
-        }
-      }
-
-      async function resetWorkspace() {
-        await clearSessionSnapshot();
-        state.pdfBytes = null;
-        state.pdfJsDoc = null;
-        state.fileName = '';
-        state.totalPages = 0;
-        state.currentPage = 1;
-        state.detectedTextByPage = {};
-        state.editsByPage = {};
-        state.selectedId = null;
-        state.undoStack = [];
-        state.redoStack = [];
-
-        els.fileNameBadge.textContent = 'No document loaded';
-        els.currentPageLabel.textContent = '0';
-        els.totalPagesLabel.textContent = '0';
-        els.thumbCountBadge.textContent = '0';
-        els.thumbnailList.innerHTML =
-          '<div class="text-center text-xs text-slate-500 mt-10 px-2">Page thumbnails will appear here once a PDF is opened.</div>';
-        els.emptyState.classList.remove('hidden');
-        els.pageStageContainer.classList.add('hidden');
-        els.closeDocBtn.classList.add('hidden');
-        els.closeDocBtn.classList.remove('flex');
-        els.exportPdfBtn.disabled = true;
-        els.prevPageBtn.disabled = true;
-        els.nextPageBtn.disabled = true;
-        els.zoomOutBtn.disabled = true;
-        els.zoomInBtn.disabled = true;
-        els.zoomFitBtn.disabled = true;
-        els.rotatePageBtn.disabled = true;
-        els.deletePageBtn.disabled = true;
-        updateHistoryButtons();
-        updateInspectorUI();
-        showToast('Document closed');
-      }
-
-      function hexToRgbNorm(hex) {
-        const clean = (hex || '#000000').replace('#', '');
-        const full =
-          clean.length === 3
-            ? clean
-                .split('')
-                .map((c) => c + c)
-                .join('')
-            : clean.padEnd(6, '0');
-        const num = parseInt(full, 16);
-        return {
-          r: ((num >> 16) & 255) / 255,
-          g: ((num >> 8) & 255) / 255,
-          b: (num & 255) / 255,
-        };
-      }
-
-      function rgbToHex(r, g, b) {
-        const toHex = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
-        return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
-      }
-
-      function getPageEdits(pageNum = state.currentPage) {
-        if (!state.editsByPage[pageNum]) {
-          state.editsByPage[pageNum] = [];
-        }
-        return state.editsByPage[pageNum];
-      }
-
-      function getSelectedItem() {
-        if (!state.selectedId) return null;
-        return getPageEdits().find((item) => item.id === state.selectedId) || null;
-      }
-
-      // =========================================================================
-      // 4. UNDO / REDO HISTORY
-      // =========================================================================
-      function pushUndoState() {
-        state.undoStack.push(JSON.stringify(state.editsByPage));
-        if (state.undoStack.length > 40) state.undoStack.shift();
-        state.redoStack = [];
-        updateHistoryButtons();
-        scheduleSessionSave();
-      }
-
-      function undo() {
-        if (!state.undoStack.length) return;
-        state.redoStack.push(JSON.stringify(state.editsByPage));
-        state.editsByPage = JSON.parse(state.undoStack.pop());
-        state.selectedId = null;
-        renderOverlays();
-        updateInspectorUI();
-        updateHistoryButtons();
-        scheduleSessionSave();
-      }
-
-      function redo() {
-        if (!state.redoStack.length) return;
-        state.undoStack.push(JSON.stringify(state.editsByPage));
-        state.editsByPage = JSON.parse(state.redoStack.pop());
-        state.selectedId = null;
-        renderOverlays();
-        updateInspectorUI();
-        updateHistoryButtons();
-        scheduleSessionSave();
-      }
-
-      function updateHistoryButtons() {
-        els.undoBtn.disabled = state.undoStack.length === 0;
-        els.redoBtn.disabled = state.redoStack.length === 0;
-      }
-
-      // =========================================================================
-      // 5. PIXEL COLOR SAMPLING FOR SEAMLESS INLINE TEXT MATCHING
-      // =========================================================================
-      function sampleBlockColors(block) {
-        try {
-          const canvas = els.pdfRenderCanvas;
-          const ctx = canvas.getContext('2d', { willReadFrequently: true });
-          const s = state.scale;
-          const x = Math.max(0, Math.floor(block.x * s));
-          const y = Math.max(0, Math.floor(block.y * s));
-          const w = Math.min(canvas.width - x, Math.max(4, Math.ceil(block.width * s)));
-          const h = Math.min(canvas.height - y, Math.max(4, Math.ceil(block.height * s)));
-
-          if (w <= 0 || h <= 0) return { bgColor: '#ffffff', textColor: '#000000' };
-
-          const imgData = ctx.getImageData(x, y, w, h).data;
-          const edgeBuckets = new Map();
-
-          const pushEdgePixel = (px, py) => {
-            const idx = (py * w + px) * 4;
-            const r = imgData[idx];
-            const g = imgData[idx + 1];
-            const b = imgData[idx + 2];
-            const key = `${Math.round(r / 8) * 8},${Math.round(g / 8) * 8},${Math.round(b / 8) * 8}`;
-            const entry = edgeBuckets.get(key) || { count: 0, rSum: 0, gSum: 0, bSum: 0 };
-            entry.count++;
-            entry.rSum += r;
-            entry.gSum += g;
-            entry.bSum += b;
-            edgeBuckets.set(key, entry);
-          };
-
-          for (let px = 0; px < w; px++) {
-            pushEdgePixel(px, 0);
-            pushEdgePixel(px, h - 1);
-          }
-          for (let py = 0; py < h; py++) {
-            pushEdgePixel(0, py);
-            pushEdgePixel(w - 1, py);
-          }
-
-          let bestBg = { count: 0, r: 255, g: 255, b: 255 };
-          edgeBuckets.forEach((entry) => {
-            if (entry.count > bestBg.count) {
-              bestBg = {
-                count: entry.count,
-                r: entry.rSum / entry.count,
-                g: entry.gSum / entry.count,
-                b: entry.bSum / entry.count,
-              };
-            }
-          });
-
-          // Find interior pixel with maximum contrast from background as text color
-          let maxDist = -1;
-          let textRgb = { r: 15, g: 23, b: 42 };
-          for (let py = 1; py < h - 1; py++) {
-            for (let px = 1; px < w - 1; px++) {
-              const idx = (py * w + px) * 4;
-              const r = imgData[idx];
-              const g = imgData[idx + 1];
-              const b = imgData[idx + 2];
-              const dist = Math.hypot(r - bestBg.r, g - bestBg.g, b - bestBg.b);
-              if (dist > maxDist) {
-                maxDist = dist;
-                textRgb = { r, g, b };
-              }
-            }
-          }
-
-          if (maxDist < 28) {
-            const bgLum = 0.299 * bestBg.r + 0.587 * bestBg.g + 0.114 * bestBg.b;
-            textRgb = bgLum < 128 ? { r: 255, g: 255, b: 255 } : { r: 15, g: 23, b: 42 };
-          }
-
-          return {
-            bgColor: rgbToHex(bestBg.r, bestBg.g, bestBg.b),
-            textColor: rgbToHex(textRgb.r, textRgb.g, textRgb.b),
-          };
-        } catch {
-          return { bgColor: '#ffffff', textColor: '#000000' };
-        }
-      }
-
-      // =========================================================================
-      // 6. PDF LOADING, RENDERING & TEXT EXTRACTION
-      // =========================================================================
-      async function loadPdfFromBytes(bytes, fileName, resetState = true) {
-        try {
-          const bufferCopy = bytes instanceof Uint8Array ? bytes.slice() : new Uint8Array(bytes);
-          const loadingTask = pdfjsLib.getDocument({ data: bufferCopy.slice() });
-          const pdfDoc = await loadingTask.promise;
-
-          state.pdfBytes = bufferCopy;
-          state.pdfJsDoc = pdfDoc;
-          state.fileName = fileName;
-          state.totalPages = pdfDoc.numPages;
-
-          if (resetState) {
-            state.currentPage = 1;
-            state.detectedTextByPage = {};
-            state.editsByPage = {};
-            state.selectedId = null;
-            state.undoStack = [];
-            state.redoStack = [];
-          } else {
-            state.currentPage = Math.min(Math.max(1, state.currentPage), pdfDoc.numPages);
-            state.detectedTextByPage = {};
-          }
-
-          els.fileNameBadge.textContent = fileName;
-          els.totalPagesLabel.textContent = String(pdfDoc.numPages);
-          els.thumbCountBadge.textContent = String(pdfDoc.numPages);
-          els.emptyState.classList.add('hidden');
-          els.pageStageContainer.classList.remove('hidden');
-          els.closeDocBtn.classList.remove('hidden');
-          els.closeDocBtn.classList.add('flex');
-          els.exportPdfBtn.disabled = false;
-
-          updateNavControls();
-          updateHistoryButtons();
-          await renderCurrentPage();
-          renderThumbnails();
-          scheduleSessionSave();
-        } catch (err) {
-          console.error('Failed to load PDF:', err);
-          showToast('Could not open PDF file.', 'error');
-        }
-      }
-
-      function updateNavControls() {
-        const hasDoc = Boolean(state.pdfJsDoc);
-        els.currentPageLabel.textContent = hasDoc ? String(state.currentPage) : '0';
-        els.prevPageBtn.disabled = !hasDoc || state.currentPage <= 1;
-        els.nextPageBtn.disabled = !hasDoc || state.currentPage >= state.totalPages;
-        els.zoomOutBtn.disabled = !hasDoc;
-        els.zoomInBtn.disabled = !hasDoc;
-        els.zoomFitBtn.disabled = !hasDoc;
-        els.rotatePageBtn.disabled = !hasDoc;
-        els.deletePageBtn.disabled = !hasDoc || state.totalPages <= 1;
-        els.zoomLabel.textContent = `${Math.round(state.scale * 100)}%`;
-      }
-
-      async function renderCurrentPage() {
-        if (!state.pdfJsDoc) return;
-        const page = await state.pdfJsDoc.getPage(state.currentPage);
-        const viewport = page.getViewport({ scale: state.scale });
-        const outputScale = window.devicePixelRatio || 1;
-
-        const canvas = els.pdfRenderCanvas;
-        const ctx = canvas.getContext('2d');
-        canvas.width = Math.floor(viewport.width * outputScale);
-        canvas.height = Math.floor(viewport.height * outputScale);
-        canvas.style.width = `${viewport.width}px`;
-        canvas.style.height = `${viewport.height}px`;
-
-        els.pageStageContainer.style.width = `${viewport.width}px`;
-        els.pageStageContainer.style.height = `${viewport.height}px`;
-
-        els.interactionCanvas.width = Math.floor(viewport.width);
-        els.interactionCanvas.height = Math.floor(viewport.height);
-        els.interactionCanvas.style.width = `${viewport.width}px`;
-        els.interactionCanvas.style.height = `${viewport.height}px`;
-
-        ctx.save();
-        ctx.scale(outputScale, outputScale);
-        await page.render({ canvasContext: ctx, viewport }).promise;
-        ctx.restore();
-
-        await extractPageTextBlocks(page);
-        renderDetectedTextBoxes();
-        renderOverlays();
-        updateNavControls();
-        highlightActiveThumbnail();
-      }
-
-      async function extractPageTextBlocks(page) {
-        if (state.detectedTextByPage[state.currentPage]) return;
-
-        const unscaledViewport = page.getViewport({ scale: 1 });
-        const textContent = await page.getTextContent();
-        const blocks = [];
-
-        for (const item of textContent.items) {
-          if (!item.str || !item.str.trim()) continue;
-          const tx = pdfjsLib.Util.transform(unscaledViewport.transform, item.transform);
-          const fontHeight = Math.hypot(tx[2], tx[3]) || 12;
-          const x = tx[4];
-          const y = tx[5] - fontHeight * 0.85;
-          const width = Math.max(item.width || fontHeight * item.str.length * 0.5, 14);
-          const height = Math.max(fontHeight * 1.2, 12);
-
-          blocks.push({
-            id: uid('det'),
-            text: item.str,
-            x,
-            y,
-            width,
-            height,
-            fontSize: Math.max(7, Math.round(fontHeight)),
-          });
-        }
-
-        state.detectedTextByPage[state.currentPage] = blocks;
-      }
-
-      function renderDetectedTextBoxes() {
-        els.detectedTextLayer.innerHTML = '';
-        const isEditMode = state.activeTool === 'edit-text';
-        els.detectedTextLayer.style.pointerEvents = isEditMode ? 'auto' : 'none';
-        if (!isEditMode) return;
-
-        const blocks = state.detectedTextByPage[state.currentPage] || [];
-        const s = state.scale;
-
-        for (const block of blocks) {
-          const div = document.createElement('div');
-          div.className = 'detected-text-box';
-          div.style.left = `${block.x * s}px`;
-          div.style.top = `${block.y * s}px`;
-          div.style.width = `${block.width * s}px`;
-          div.style.height = `${block.height * s}px`;
-          div.title = `Click to edit: "${block.text}"`;
-
-          div.addEventListener('click', (e) => {
-            e.stopPropagation();
-            openInlineTextEditor(block);
-          });
-
-          els.detectedTextLayer.appendChild(div);
-        }
-      }
-
-      async function renderThumbnails() {
-        if (!state.pdfJsDoc) return;
-        els.thumbnailList.innerHTML = '';
-
-        for (let i = 1; i <= state.totalPages; i++) {
-          const page = await state.pdfJsDoc.getPage(i);
-          const vp = page.getViewport({ scale: 0.22 });
-
-          const wrapper = document.createElement('button');
-          wrapper.type = 'button';
-          wrapper.dataset.pageNum = String(i);
-          wrapper.className =
-            'thumb-btn w-full p-2 rounded-xl border border-slate-800 hover:border-indigo-500/60 bg-slate-950/60 flex flex-col items-center gap-1.5 transition cursor-pointer';
-
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.floor(vp.width);
-          canvas.height = Math.floor(vp.height);
-          canvas.className = 'rounded bg-white shadow';
-
-          const label = document.createElement('span');
-          label.className = 'text-[10px] font-mono text-slate-400';
-          label.textContent = `Page ${i}`;
-
-          wrapper.appendChild(canvas);
-          wrapper.appendChild(label);
-          wrapper.addEventListener('click', async () => {
-            state.currentPage = i;
-            state.selectedId = null;
-            closePagesDrawer();
-            await renderCurrentPage();
-            updateInspectorUI();
-            scheduleSessionSave();
-          });
-
-          els.thumbnailList.appendChild(wrapper);
-          await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
-        }
-        highlightActiveThumbnail();
-      }
-
-      function highlightActiveThumbnail() {
-        document.querySelectorAll('.thumb-btn').forEach((btn) => {
-          const active = Number(btn.dataset.pageNum) === state.currentPage;
-          btn.classList.toggle('border-indigo-500', active);
-          btn.classList.toggle('bg-indigo-950/30', active);
-        });
-      }
-
-      // =========================================================================
-      // 7. OVERLAY ITEMS & INLINE LIVE TEXT EDITOR
-      // =========================================================================
-      function openInlineTextEditor(block) {
-        pushUndoState();
-        const sampled = sampleBlockColors(block);
-        const newItem = {
-          id: uid('txt'),
-          type: 'text',
-          x: Math.max(0, block.x - 1),
-          y: Math.max(0, block.y - 1),
-          width: Math.max(block.width + 6, 36),
-          height: Math.max(block.height + 2, 16),
-          text: block.text,
-          fontFamily: 'Helvetica',
-          fontSize: block.fontSize || 11,
-          bold: false,
-          italic: false,
-          color: sampled.textColor,
-          bgColor: sampled.bgColor,
-          bgEnabled: true,
-          isEditingInline: true,
-        };
-
-        getPageEdits().push(newItem);
-        state.selectedId = newItem.id;
-        renderOverlays();
-        updateInspectorUI();
-      }
-
-      function createNewTextAt(pdfX, pdfY) {
-        pushUndoState();
-        const newItem = {
-          id: uid('txt'),
-          type: 'text',
-          x: Math.max(0, pdfX),
-          y: Math.max(0, pdfY),
-          width: 150,
-          height: 24,
-          text: 'New Text',
-          fontFamily: 'Helvetica',
-          fontSize: 13,
-          bold: false,
-          italic: false,
-          color: '#0f172a',
-          bgColor: '#ffffff',
-          bgEnabled: false,
-          isEditingInline: true,
-        };
-        getPageEdits().push(newItem);
-        state.selectedId = newItem.id;
-        setActiveTool('select');
-        renderOverlays();
-        updateInspectorUI();
-      }
-
-      function finishAllInlineEdits() {
-        let changed = false;
-        getPageEdits().forEach((item) => {
-          if (item.isEditingInline) {
-            item.isEditingInline = false;
-            changed = true;
-          }
-        });
-        if (changed) {
-          renderOverlays();
-          updateInspectorUI();
-          scheduleSessionSave();
-        }
-      }
-
-      function renderOverlays() {
-        els.overlayLayer.innerHTML = '';
-        const items = getPageEdits();
-        const s = state.scale;
-
-        for (const item of items) {
-          const el = document.createElement('div');
-          el.className = 'overlay-item';
-          if (item.id === state.selectedId) el.classList.add('selected');
-          if (item.isEditingInline) el.classList.add('inline-editing');
-
-          el.style.left = `${item.x * s}px`;
-          el.style.top = `${item.y * s}px`;
-          el.style.width = `${item.width * s}px`;
-          el.style.height = `${item.height * s}px`;
-
-          if (item.type === 'text') {
-            const fontMeta = getFontMeta(item.fontFamily);
-            el.style.fontFamily = fontMeta.css;
-            el.style.fontSize = `${item.fontSize * s}px`;
-            el.style.fontWeight = item.bold ? '700' : '400';
-            el.style.fontStyle = item.italic ? 'italic' : 'normal';
-            el.style.color = item.color || '#000000';
-            el.style.lineHeight = '1.2';
-            el.style.padding = `${1 * s}px ${2 * s}px`;
-            el.style.backgroundColor = item.bgEnabled ? item.bgColor || '#ffffff' : 'transparent';
-
-            if (item.isEditingInline) {
-              const editor = document.createElement('div');
-              editor.contentEditable = 'true';
-              editor.textContent = item.text;
-              editor.className = 'w-full h-full outline-none whitespace-pre-wrap break-words select-text';
-              editor.style.minWidth = '24px';
-
-              editor.addEventListener('input', () => {
-                item.text = editor.innerText;
-                els.propTextContent.value = item.text;
-                const neededW = Math.max(item.width, (editor.scrollWidth + 8) / s);
-                const neededH = Math.max(item.height, (editor.scrollHeight + 4) / s);
-                item.width = Math.round(neededW);
-                item.height = Math.round(neededH);
-                el.style.width = `${item.width * s}px`;
-                el.style.height = `${item.height * s}px`;
-                scheduleSessionSave();
-              });
-
-              editor.addEventListener('blur', (e) => {
-                // Keep focus if user tapped mobile font/size/color controls
-                const next = e.relatedTarget;
-                if (
-                  next &&
-                  (els.mobileQuickThumbBar.contains(next) ||
-                    els.mobileFormatSheet.contains(next) ||
-                    els.mobileContextMenu.contains(next))
-                ) {
-                  setTimeout(() => editor.focus(), 10);
-                  return;
-                }
-                item.isEditingInline = false;
-                renderOverlays();
-                updateInspectorUI();
-                scheduleSessionSave();
-              });
-
-              editor.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape') {
-                  e.preventDefault();
-                  item.isEditingInline = false;
-                  renderOverlays();
-                  updateInspectorUI();
-                  scheduleSessionSave();
-                }
-              });
-
-              el.appendChild(editor);
-              requestAnimationFrame(() => {
-                editor.focus();
-                const range = document.createRange();
-                range.selectNodeContents(editor);
-                const sel = window.getSelection();
-                sel.removeAllRanges();
-                sel.addRange(range);
-              });
-            } else {
-              const textSpan = document.createElement('div');
-              textSpan.className = 'w-full h-full whitespace-pre-wrap break-words overflow-hidden';
-              textSpan.textContent = item.text;
-              el.appendChild(textSpan);
-
-              el.addEventListener('dblclick', (e) => {
-                e.stopPropagation();
-                pushUndoState();
-                item.isEditingInline = true;
-                state.selectedId = item.id;
-                renderOverlays();
-                updateInspectorUI();
-              });
-            }
-          } else if (item.type === 'whiteout') {
-            el.style.backgroundColor = item.fillColor || '#ffffff';
-          } else if (item.type === 'draw') {
-            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-            svg.setAttribute('viewBox', `0 0 ${Math.max(1, item.width)} ${Math.max(1, item.height)}`);
-            svg.setAttribute('preserveAspectRatio', 'none');
-            svg.className = 'w-full h-full overflow-visible pointer-events-none';
-
-            const polyline = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-            const ptsStr = (item.points || []).map((p) => `${p.x},${p.y}`).join(' ');
-            polyline.setAttribute('points', ptsStr);
-            polyline.setAttribute('fill', 'none');
-            polyline.setAttribute('stroke', item.color || '#0f172a');
-            polyline.setAttribute('stroke-width', String(item.strokeWidth || 2.5));
-            polyline.setAttribute('stroke-linecap', 'round');
-            polyline.setAttribute('stroke-linejoin', 'round');
-            svg.appendChild(polyline);
-            el.appendChild(svg);
-          } else if (item.type === 'image') {
-            const img = document.createElement('img');
-            img.src = item.imageDataUrl;
-            img.className = 'w-full h-full object-fill pointer-events-none';
-            el.appendChild(img);
-          }
-
-          // Resize Handle
-          const resizeHandle = document.createElement('div');
-          resizeHandle.className = 'resize-handle';
-          attachResizeInteraction(resizeHandle, el, item);
-          el.appendChild(resizeHandle);
-
-          // Drag / Select Interaction
-          attachMoveInteraction(el, item);
-
-          els.overlayLayer.appendChild(el);
-        }
-
-        positionMobileContextMenu();
-      }
-
-      function attachMoveInteraction(el, item) {
-        el.addEventListener('pointerdown', (e) => {
-          if (item.isEditingInline || e.target.classList.contains('resize-handle')) return;
-          e.stopPropagation();
-
-          state.selectedId = item.id;
-          renderOverlays();
-          updateInspectorUI();
-
-          const startClientX = e.clientX;
-          const startClientY = e.clientY;
-          const origX = item.x;
-          const origY = item.y;
-          let moved = false;
-
-          const onMove = (ev) => {
-            const dx = (ev.clientX - startClientX) / state.scale;
-            const dy = (ev.clientY - startClientY) / state.scale;
-            if (!moved && Math.hypot(dx, dy) > 2) {
-              pushUndoState();
-              moved = true;
-            }
-            if (moved) {
-              item.x = Math.max(0, Math.round(origX + dx));
-              item.y = Math.max(0, Math.round(origY + dy));
-              el.style.left = `${item.x * state.scale}px`;
-              el.style.top = `${item.y * state.scale}px`;
-              syncInspectorCoords(item);
-              positionMobileContextMenu();
-            }
-          };
-
-          const onUp = () => {
-            window.removeEventListener('pointermove', onMove);
-            window.removeEventListener('pointerup', onUp);
-            if (moved) scheduleSessionSave();
-          };
-
-          window.addEventListener('pointermove', onMove);
-          window.addEventListener('pointerup', onUp);
-        });
-      }
-
-      function attachResizeInteraction(handle, el, item) {
-        handle.addEventListener('pointerdown', (e) => {
-          e.stopPropagation();
-          e.preventDefault();
-          pushUndoState();
-
-          const startClientX = e.clientX;
-          const startClientY = e.clientY;
-          const origW = item.width;
-          const origH = item.height;
-
-          const onMove = (ev) => {
-            const dw = (ev.clientX - startClientX) / state.scale;
-            const dh = (ev.clientY - startClientY) / state.scale;
-            item.width = Math.max(12, Math.round(origW + dw));
-            item.height = Math.max(12, Math.round(origH + dh));
-            el.style.width = `${item.width * state.scale}px`;
-            el.style.height = `${item.height * state.scale}px`;
-            syncInspectorCoords(item);
-            positionMobileContextMenu();
-          };
-
-          const onUp = () => {
-            window.removeEventListener('pointermove', onMove);
-            window.removeEventListener('pointerup', onUp);
-            scheduleSessionSave();
-          };
-
-          window.addEventListener('pointermove', onMove);
-          window.addEventListener('pointerup', onUp);
-        });
-      }
-
-      // =========================================================================
-      // 8. TOOL SWITCHING & STAGE INTERACTIONS (ADD TEXT, WHITEOUT, DRAW, IMAGE)
-      // =========================================================================
-      const TOOL_LABELS = {
-        select: 'Select Mode',
-        'edit-text': 'Edit Text Mode',
-        'add-text': 'Add Text Mode',
-        whiteout: 'Whiteout Mode',
-        draw: 'Draw / Sign Mode',
-        image: 'Insert Image',
-      };
-
-      const TOOL_TIPS = {
-        select: 'Click any edited text, whiteout box, signature, or image to move, resize, or customize it.',
-        'edit-text': 'Dashed boxes highlight existing PDF text. Click any box to edit inline with automatic color matching.',
-        'add-text': 'Click anywhere on the PDF page to insert a new editable text box.',
-        whiteout: 'Click and drag over any text or graphic on the PDF to cover it.',
-        draw: 'Click and drag on the PDF page to draw a freehand signature or pen markup.',
-        image: 'Choose a PNG or JPG image to place onto the current PDF page.',
-      };
-
-      function setActiveTool(tool) {
-        if (tool === 'image') {
-          if (!state.pdfJsDoc) {
-            showToast('Open a PDF first before inserting an image.', 'error');
-            return;
-          }
-          els.imageFileInput.click();
-          return;
-        }
-
-        state.activeTool = tool;
-        document.querySelectorAll('.tool-btn').forEach((btn) => {
-          const active = btn.dataset.tool === tool;
-          btn.classList.toggle('bg-indigo-600', active);
-          btn.classList.toggle('text-white', active);
-          btn.classList.toggle('shadow-sm', active);
-          btn.classList.toggle('text-slate-300', !active);
-        });
-
-        els.activeToolBadge.textContent = TOOL_LABELS[tool] || 'Select Mode';
-        els.modeTipBox.innerHTML = `<strong class="text-indigo-400 block mb-0.5">${TOOL_LABELS[tool]}</strong>${TOOL_TIPS[tool]}`;
-
-        els.penSettingsPanel.classList.toggle('hidden', tool !== 'draw');
-        els.whiteoutSettingsPanel.classList.toggle('hidden', tool !== 'whiteout');
-
-        const needsCanvasCapture = tool === 'add-text' || tool === 'whiteout' || tool === 'draw';
-        els.interactionCanvas.style.pointerEvents = needsCanvasCapture ? 'auto' : 'none';
-        els.interactionCanvas.style.cursor =
-          tool === 'add-text' ? 'text' : tool === 'whiteout' || tool === 'draw' ? 'crosshair' : 'default';
-
-        renderDetectedTextBoxes();
-      }
-
-      function setupStageCanvasInteractions() {
-        const canvas = els.interactionCanvas;
-        const ctx = canvas.getContext('2d');
-
-        canvas.addEventListener('pointerdown', (e) => {
-          if (!state.pdfJsDoc) return;
-          const rect = canvas.getBoundingClientRect();
-          const px = e.clientX - rect.left;
-          const py = e.clientY - rect.top;
-          const pdfX = px / state.scale;
-          const pdfY = py / state.scale;
-
-          if (state.activeTool === 'add-text') {
-            createNewTextAt(pdfX, pdfY);
-            return;
-          }
-
-          if (state.activeTool === 'whiteout') {
-            state.isWhiteoutDragging = true;
-            state.dragStart = { px, py };
-            canvas.setPointerCapture(e.pointerId);
-            return;
-          }
-
-          if (state.activeTool === 'draw') {
-            state.isDrawing = true;
-            state.drawPoints = [{ px, py }];
-            canvas.setPointerCapture(e.pointerId);
-          }
-        });
-
-        canvas.addEventListener('pointermove', (e) => {
-          if (!state.isWhiteoutDragging && !state.isDrawing) return;
-          const rect = canvas.getBoundingClientRect();
-          const px = Math.max(0, Math.min(canvas.width, e.clientX - rect.left));
-          const py = Math.max(0, Math.min(canvas.height, e.clientY - rect.top));
-
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-          if (state.isWhiteoutDragging && state.dragStart) {
-            const x = Math.min(state.dragStart.px, px);
-            const y = Math.min(state.dragStart.py, py);
-            const w = Math.abs(px - state.dragStart.px);
-            const h = Math.abs(py - state.dragStart.py);
-
-            ctx.fillStyle = state.defaultMaskColor;
-            ctx.fillRect(x, y, w, h);
-            ctx.strokeStyle = '#6366f1';
-            ctx.lineWidth = 1.5;
-            ctx.setLineDash([4, 3]);
-            ctx.strokeRect(x, y, w, h);
-            ctx.setLineDash([]);
-          } else if (state.isDrawing) {
-            state.drawPoints.push({ px, py });
-            ctx.strokeStyle = state.penColor;
-            ctx.lineWidth = state.penWidth * state.scale;
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            ctx.beginPath();
-            state.drawPoints.forEach((pt, idx) => {
-              if (idx === 0) ctx.moveTo(pt.px, pt.py);
-              else ctx.lineTo(pt.px, pt.py);
-            });
-            ctx.stroke();
-          }
-        });
-
-        const endGesture = (e) => {
-          if (state.isWhiteoutDragging && state.dragStart) {
-            const rect = canvas.getBoundingClientRect();
-            const px = Math.max(0, Math.min(canvas.width, e.clientX - rect.left));
-            const py = Math.max(0, Math.min(canvas.height, e.clientY - rect.top));
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-            const x = Math.min(state.dragStart.px, px) / state.scale;
-            const y = Math.min(state.dragStart.py, py) / state.scale;
-            const width = Math.abs(px - state.dragStart.px) / state.scale;
-            const height = Math.abs(py - state.dragStart.py) / state.scale;
-
-            state.isWhiteoutDragging = false;
-            state.dragStart = null;
-
-            if (width >= 4 && height >= 4) {
-              pushUndoState();
-              const item = {
-                id: uid('mask'),
-                type: 'whiteout',
-                x: Math.round(x),
-                y: Math.round(y),
-                width: Math.round(width),
-                height: Math.round(height),
-                fillColor: state.defaultMaskColor,
-              };
-              getPageEdits().push(item);
-              state.selectedId = item.id;
-              setActiveTool('select');
-              renderOverlays();
-              updateInspectorUI();
-              scheduleSessionSave();
-            }
-          } else if (state.isDrawing) {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            state.isDrawing = false;
-
-            if (state.drawPoints.length >= 2) {
-              const xs = state.drawPoints.map((p) => p.px / state.scale);
-              const ys = state.drawPoints.map((p) => p.py / state.scale);
-              const minX = Math.min(...xs);
-              const minY = Math.min(...ys);
-              const maxX = Math.max(...xs);
-              const maxY = Math.max(...ys);
-              const width = Math.max(8, maxX - minX);
-              const height = Math.max(8, maxY - minY);
-
-              const normalizedPoints = state.drawPoints.map((p) => ({
-                x: p.px / state.scale - minX,
-                y: p.py / state.scale - minY,
-              }));
-
-              pushUndoState();
-              const item = {
-                id: uid('draw'),
-                type: 'draw',
-                x: Math.round(minX),
-                y: Math.round(minY),
-                width: Math.round(width),
-                height: Math.round(height),
-                points: normalizedPoints,
-                color: state.penColor,
-                strokeWidth: state.penWidth,
-              };
-              getPageEdits().push(item);
-              state.selectedId = item.id;
-              renderOverlays();
-              updateInspectorUI();
-              scheduleSessionSave();
-            }
-            state.drawPoints = [];
-          }
-        };
-
-        canvas.addEventListener('pointerup', endGesture);
-        canvas.addEventListener('pointercancel', endGesture);
-      }
-
-      // =========================================================================
-      // 9. DESKTOP & MOBILE INSPECTOR / QUICK-BAR SYNCHRONIZATION
-      // =========================================================================
-      function syncInspectorCoords(item) {
-        els.propPosX.value = Math.round(item.x);
-        els.propPosY.value = Math.round(item.y);
-        els.propWidth.value = Math.round(item.width);
-        els.propHeight.value = Math.round(item.height);
-      }
-
-      function positionMobileContextMenu() {
-        const item = getSelectedItem();
-        if (!item || item.isEditingInline || window.innerWidth >= 1024) {
-          els.mobileContextMenu.classList.add('hidden');
-          return;
-        }
-
-        const stageRect = els.pageStageContainer.getBoundingClientRect();
-        const itemLeft = stageRect.left + item.x * state.scale;
-        const itemTop = stageRect.top + item.y * state.scale;
-        const itemBottom = itemTop + item.height * state.scale;
-
-        els.mobileContextMenu.classList.remove('hidden');
-        const menuW = 305;
-        const menuH = els.mobileContextMenu.offsetHeight || 118;
-
-        const left = Math.max(12, Math.min(window.innerWidth - menuW - 12, itemLeft));
-        let top = itemTop - menuH - 10;
-        if (top < 64) {
-          top = Math.min(window.innerHeight - menuH - 128, itemBottom + 10);
-        }
-
-        els.mobileContextMenu.style.left = `${left}px`;
-        els.mobileContextMenu.style.top = `${Math.max(60, top)}px`;
-      }
-
-      function updateInspectorUI() {
-        const item = getSelectedItem();
-        const hasItem = Boolean(item);
-
-        // Desktop sidebar
-        els.elementInspector.classList.toggle('hidden', !hasItem);
-        els.noSelectionPlaceholder.classList.toggle('hidden', hasItem);
-
-        // Mobile floating thumb bar (appears immediately whenever an item is selected or inline-edited)
-        els.mobileQuickThumbBar.classList.toggle('hidden', !hasItem);
-        if (!hasItem) {
-          els.mobileContextMenu.classList.add('hidden');
-          els.mobileFormatSheet.classList.add('hidden');
-          return;
-        }
-
-        const isText = item.type === 'text';
-        const isBoxOrDraw = item.type === 'whiteout' || item.type === 'draw';
-
-        const typeLabels = {
-          text: 'Text Block',
-          whiteout: 'Whiteout Mask',
-          draw: 'Freehand Signature',
-          image: 'Image Stamp',
-        };
-        els.selectedElementTypeLabel.textContent = typeLabels[item.type] || 'Element';
-
-        els.textPropsSection.classList.toggle('hidden', !isText);
-        els.boxPropsSection.classList.toggle('hidden', !isBoxOrDraw);
-
-        // Mobile format sheet & quick thumb bar controls
-        els.mobileTextFormatControls.classList.toggle('hidden', !isText);
-        els.mobileBoxFormatControls.classList.toggle('hidden', !isBoxOrDraw);
-        els.mQuickFontSelect.classList.toggle('hidden', !isText);
-        els.mQuickSizeGroup.classList.toggle('hidden', !isText);
-
-        if (isText) {
-          els.propTextContent.value = item.text || '';
-          els.propFontFamily.value = item.fontFamily || 'Helvetica';
-          els.propFontSize.value = item.fontSize || 12;
-          els.propTextColor.value = item.color || '#000000';
-          els.propTextColorHex.textContent = (item.color || '#000000').toUpperCase();
-          els.propBgColor.value = item.bgColor || '#ffffff';
-          els.propBgEnabled.checked = Boolean(item.bgEnabled);
-
-          els.propBoldBtn.classList.toggle('bg-indigo-600', Boolean(item.bold));
-          els.propBoldBtn.classList.toggle('text-white', Boolean(item.bold));
-          els.propItalicBtn.classList.toggle('bg-indigo-600', Boolean(item.italic));
-          els.propItalicBtn.classList.toggle('text-white', Boolean(item.italic));
-
-          // Mobile quick bar & format sheet
-          els.mQuickFontSelect.value = item.fontFamily || 'Helvetica';
-          els.mQuickSizeLabel.textContent = String(item.fontSize || 12);
-          els.mQuickColorInput.value = item.color || '#000000';
-
-          els.mSheetFontFamily.value = item.fontFamily || 'Helvetica';
-          els.mSheetTextColor.value = item.color || '#000000';
-          els.mSheetTextColorHex.textContent = (item.color || '#000000').toUpperCase();
-          els.mSheetBgColor.value = item.bgColor || '#ffffff';
-          els.mSheetBgEnabled.checked = Boolean(item.bgEnabled);
-          els.mSheetBoldBtn.classList.toggle('bg-indigo-600', Boolean(item.bold));
-          els.mSheetBoldBtn.classList.toggle('text-white', Boolean(item.bold));
-          els.mSheetItalicBtn.classList.toggle('bg-indigo-600', Boolean(item.italic));
-          els.mSheetItalicBtn.classList.toggle('text-white', Boolean(item.italic));
-        } else if (isBoxOrDraw) {
-          const activeColor = item.type === 'whiteout' ? item.fillColor || '#ffffff' : item.color || '#0f172a';
-          els.propBoxColor.value = activeColor;
-          els.propBoxColorHex.textContent = activeColor.toUpperCase();
-          els.mQuickColorInput.value = activeColor;
-          els.mSheetBoxColor.value = activeColor;
-          els.mSheetBoxColorHex.textContent = activeColor.toUpperCase();
-        }
-
-        syncInspectorCoords(item);
-        positionMobileContextMenu();
-      }
-
-      function mutateSelectedItem(mutator, recordUndo = true) {
-        const item = getSelectedItem();
-        if (!item) return;
-        if (recordUndo) pushUndoState();
-        mutator(item);
-        renderOverlays();
-        updateInspectorUI();
-        scheduleSessionSave();
-      }
-
-      function duplicateSelectedItem() {
-        const item = getSelectedItem();
-        if (!item) return;
-        pushUndoState();
-        const copy = JSON.parse(JSON.stringify(item));
-        copy.id = uid(item.type);
-        copy.x += 14;
-        copy.y += 14;
-        copy.isEditingInline = false;
-        getPageEdits().push(copy);
-        state.selectedId = copy.id;
-        renderOverlays();
-        updateInspectorUI();
-        scheduleSessionSave();
-        showToast('Element duplicated');
-      }
-
-      function deleteSelectedItem() {
-        const item = getSelectedItem();
-        if (!item) return;
-        pushUndoState();
-        state.editsByPage[state.currentPage] = getPageEdits().filter((el) => el.id !== item.id);
-        state.selectedId = null;
-        renderOverlays();
-        updateInspectorUI();
-        scheduleSessionSave();
-      }
-
-      function adjustSelectedFontSize(delta) {
-        const item = getSelectedItem();
-        if (!item || item.type !== 'text') {
-          showToast('Select a text box first');
-          return;
-        }
-        mutateSelectedItem((t) => {
-          t.fontSize = Math.max(6, Math.min(144, (t.fontSize || 12) + delta));
-          t.height = Math.max(t.height, Math.round(t.fontSize * 1.3));
-        });
-      }
-
-      // =========================================================================
-      // 10. PAGE ROTATION, DELETION, SAMPLE PDF & EXPORT WITH PDF-LIB
-      // =========================================================================
-      async function rotateCurrentPage() {
-        if (!state.pdfBytes || !window.PDFLib) return;
-        try {
-          const pdfDoc = await PDFLib.PDFDocument.load(state.pdfBytes);
-          const page = pdfDoc.getPage(state.currentPage - 1);
-          const currentRot = page.getRotation().angle;
-          page.setRotation(PDFLib.degrees((currentRot + 90) % 360));
-          const updatedBytes = await pdfDoc.save();
-          state.detectedTextByPage[state.currentPage] = null;
-          await loadPdfFromBytes(updatedBytes, state.fileName, false);
-          showToast('Page rotated 90°');
-        } catch (err) {
-          console.error(err);
-          showToast('Could not rotate page.', 'error');
-        }
-      }
-
-      async function deleteCurrentPage() {
-        if (!state.pdfBytes || state.totalPages <= 1) return;
-        try {
-          const pdfDoc = await PDFLib.PDFDocument.load(state.pdfBytes);
-          const removedIndex = state.currentPage - 1;
-          pdfDoc.removePage(removedIndex);
-
-          const reindexedEdits = {};
-          for (let p = 1; p <= state.totalPages; p++) {
-            if (p < state.currentPage && state.editsByPage[p]) {
-              reindexedEdits[p] = state.editsByPage[p];
-            } else if (p > state.currentPage && state.editsByPage[p]) {
-              reindexedEdits[p - 1] = state.editsByPage[p];
-            }
-          }
-          state.editsByPage = reindexedEdits;
-          state.currentPage = Math.min(state.currentPage, state.totalPages - 1);
-          state.selectedId = null;
-
-          const updatedBytes = await pdfDoc.save();
-          await loadPdfFromBytes(updatedBytes, state.fileName, false);
-          showToast('Page removed');
-        } catch (err) {
-          console.error(err);
-          showToast('Could not delete page.', 'error');
-        }
-      }
-
-      async function getEmbeddedFont(pdfDoc, fontId, bold, italic) {
-        const meta = getFontMeta(fontId);
-        if (!meta.standard && meta.url && window.fontkit) {
-          try {
-            pdfDoc.registerFontkit(window.fontkit);
-            if (!fontBytesCache[meta.id]) {
-              const res = await fetch(meta.url);
-              if (!res.ok) throw new Error('Font fetch failed');
-              fontBytesCache[meta.id] = await res.arrayBuffer();
-            }
-            return await pdfDoc.embedFont(fontBytesCache[meta.id]);
-          } catch (err) {
-            console.warn(`Falling back to Helvetica for ${meta.label}:`, err);
-          }
-        }
-
-        const { StandardFonts } = PDFLib;
-        if (meta.id === 'TimesRoman') {
-          if (bold && italic) return pdfDoc.embedFont(StandardFonts.TimesRomanBoldItalic);
-          if (bold) return pdfDoc.embedFont(StandardFonts.TimesRomanBold);
-          if (italic) return pdfDoc.embedFont(StandardFonts.TimesRomanItalic);
-          return pdfDoc.embedFont(StandardFonts.TimesRoman);
-        }
-        if (meta.id === 'Courier') {
-          if (bold && italic) return pdfDoc.embedFont(StandardFonts.CourierBoldOblique);
-          if (bold) return pdfDoc.embedFont(StandardFonts.CourierBold);
-          if (italic) return pdfDoc.embedFont(StandardFonts.CourierOblique);
-          return pdfDoc.embedFont(StandardFonts.Courier);
-        }
-        if (bold && italic) return pdfDoc.embedFont(StandardFonts.HelveticaBoldOblique);
-        if (bold) return pdfDoc.embedFont(StandardFonts.HelveticaBold);
-        if (italic) return pdfDoc.embedFont(StandardFonts.HelveticaOblique);
-        return pdfDoc.embedFont(StandardFonts.Helvetica);
-      }
-
-      async function exportEditedPdf() {
-        if (!state.pdfBytes || !window.PDFLib) return;
-        finishAllInlineEdits();
-        showToast('Generating edited PDF...');
-
-        try {
-          const pdfDoc = await PDFLib.PDFDocument.load(state.pdfBytes);
-          const pages = pdfDoc.getPages();
-          const embeddedFonts = new Map();
-
-          for (let pageIdx = 0; pageIdx < pages.length; pageIdx++) {
-            const page = pages[pageIdx];
-            const pageNum = pageIdx + 1;
-            const items = state.editsByPage[pageNum] || [];
-            if (!items.length) continue;
-
-            const { height: pageHeight } = page.getSize();
-
-            for (const item of items) {
-              if (item.type === 'whiteout') {
-                const rgb = hexToRgbNorm(item.fillColor || '#ffffff');
-                page.drawRectangle({
-                  x: item.x,
-                  y: pageHeight - item.y - item.height,
-                  width: item.width,
-                  height: item.height,
-                  color: PDFLib.rgb(rgb.r, rgb.g, rgb.b),
-                });
-              } else if (item.type === 'text') {
-                if (item.bgEnabled) {
-                  const bgRgb = hexToRgbNorm(item.bgColor || '#ffffff');
-                  page.drawRectangle({
-                    x: item.x,
-                    y: pageHeight - item.y - item.height,
-                    width: item.width,
-                    height: item.height,
-                    color: PDFLib.rgb(bgRgb.r, bgRgb.g, bgRgb.b),
-                  });
-                }
-
-                const fontKey = `${item.fontFamily || 'Helvetica'}_${item.bold ? 1 : 0}_${item.italic ? 1 : 0}`;
-                if (!embeddedFonts.has(fontKey)) {
-                  embeddedFonts.set(
-                    fontKey,
-                    await getEmbeddedFont(pdfDoc, item.fontFamily, item.bold, item.italic)
-                  );
-                }
-                const font = embeddedFonts.get(fontKey);
-                const txtRgb = hexToRgbNorm(item.color || '#000000');
-                const fontSize = item.fontSize || 12;
-                const lines = String(item.text || '').split('\n');
-
-                lines.forEach((line, idx) => {
-                  const lineY = pageHeight - item.y - fontSize * (0.95 + idx * 1.2);
-                  page.drawText(line, {
-                    x: item.x + 2,
-                    y: lineY,
-                    size: fontSize,
-                    font,
-                    color: PDFLib.rgb(txtRgb.r, txtRgb.g, txtRgb.b),
-                  });
-                });
-              } else if (item.type === 'draw' && item.points && item.points.length >= 2) {
-                const strokeRgb = hexToRgbNorm(item.color || '#0f172a');
-                for (let i = 1; i < item.points.length; i++) {
-                  const p1 = item.points[i - 1];
-                  const p2 = item.points[i];
-                  page.drawLine({
-                    start: { x: item.x + p1.x, y: pageHeight - (item.y + p1.y) },
-                    end: { x: item.x + p2.x, y: pageHeight - (item.y + p2.y) },
-                    thickness: item.strokeWidth || 2.5,
-                    color: PDFLib.rgb(strokeRgb.r, strokeRgb.g, strokeRgb.b),
-                  });
-                }
-              } else if (item.type === 'image' && item.imageDataUrl) {
-                const isPng = item.imageDataUrl.startsWith('data:image/png');
-                const embeddedImg = isPng
-                  ? await pdfDoc.embedPng(item.imageDataUrl)
-                  : await pdfDoc.embedJpg(item.imageDataUrl);
-                page.drawImage(embeddedImg, {
-                  x: item.x,
-                  y: pageHeight - item.y - item.height,
-                  width: item.width,
-                  height: item.height,
-                });
-              }
-            }
-          }
-
-          const outBytes = await pdfDoc.save();
-          const blob = new Blob([outBytes], { type: 'application/pdf' });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          const baseName = (state.fileName || 'document.pdf').replace(/\.pdf$/i, '');
-          a.href = url;
-          a.download = `${baseName}_edited.pdf`;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 4000);
-          showToast('Edited PDF downloaded!', 'success');
-        } catch (err) {
-          console.error('Export failed:', err);
-          showToast('Export failed. Check console for details.', 'error');
-        }
-      }
-
-      async function createSamplePdf() {
-        try {
-          const pdfDoc = await PDFLib.PDFDocument.create();
-          const page = pdfDoc.addPage([612, 792]);
-          const boldFont = await pdfDoc.embedFont(PDFLib.StandardFonts.HelveticaBold);
-          const regularFont = await pdfDoc.embedFont(PDFLib.StandardFonts.Helvetica);
-
-          // Dark Navy Header Banner
-          page.drawRectangle({
-            x: 48,
-            y: 700,
-            width: 516,
-            height: 44,
-            color: PDFLib.rgb(0.11, 0.16, 0.28),
-          });
-          page.drawText('ACME DESIGN STUDIO LLC', {
-            x: 64,
-            y: 717,
-            size: 13,
-            font: boldFont,
-            color: PDFLib.rgb(1, 1, 1),
-          });
-          page.drawText('INVOICE #INV-2026-084', {
-            x: 398,
-            y: 717,
-            size: 11,
-            font: boldFont,
-            color: PDFLib.rgb(0.78, 0.84, 1),
-          });
-
-          // Client & Dates
-          page.drawText('Billed To:', { x: 48, y: 664, size: 10, font: regularFont, color: PDFLib.rgb(0.4, 0.45, 0.55) });
-          page.drawText('Jordan Rivera — Horizon Tech Corp', { x: 48, y: 648, size: 11, font: boldFont, color: PDFLib.rgb(0.1, 0.12, 0.18) });
-          page.drawText('742 Evergreen Terrace, Suite 400', { x: 48, y: 632, size: 10, font: regularFont, color: PDFLib.rgb(0.25, 0.3, 0.38) });
-
-          page.drawText('Issue Date: December 5, 2026', { x: 392, y: 656, size: 10, font: regularFont, color: PDFLib.rgb(0.2, 0.25, 0.32) });
-          page.drawText('Due Date: December 19, 2026', { x: 392, y: 640, size: 10, font: regularFont, color: PDFLib.rgb(0.2, 0.25, 0.32) });
-
-          // Table Header
-          page.drawRectangle({ x: 48, y: 584, width: 516, height: 24, color: PDFLib.rgb(0.93, 0.95, 0.98) });
-          page.drawText('DESCRIPTION', { x: 58, y: 592, size: 9, font: boldFont, color: PDFLib.rgb(0.2, 0.25, 0.35) });
-          page.drawText('QTY', { x: 375, y: 592, size: 9, font: boldFont, color: PDFLib.rgb(0.2, 0.25, 0.35) });
-          page.drawText('AMOUNT', { x: 492, y: 592, size: 9, font: boldFont, color: PDFLib.rgb(0.2, 0.25, 0.35) });
-
-          // Row 1
-          page.drawText('Brand Identity & Design System Package', { x: 58, y: 560, size: 11, font: regularFont, color: PDFLib.rgb(0.1, 0.12, 0.18) });
-          page.drawText('1', { x: 382, y: 560, size: 11, font: regularFont, color: PDFLib.rgb(0.1, 0.12, 0.18) });
-          page.drawText('$2,400.00', { x: 492, y: 560, size: 11, font: boldFont, color: PDFLib.rgb(0.1, 0.12, 0.18) });
-
-          // Row 2
-          page.drawText('Interactive Prototype & Responsive Assets', { x: 58, y: 534, size: 11, font: regularFont, color: PDFLib.rgb(0.1, 0.12, 0.18) });
-          page.drawText('2', { x: 382, y: 534, size: 11, font: regularFont, color: PDFLib.rgb(0.1, 0.12, 0.18) });
-          page.drawText('$1,200.00', { x: 492, y: 534, size: 11, font: boldFont, color: PDFLib.rgb(0.1, 0.12, 0.18) });
-
-          // Total Box
-          page.drawRectangle({ x: 368, y: 472, width: 196, height: 32, color: PDFLib.rgb(0.95, 0.96, 1) });
-          page.drawText('TOTAL DUE: $3,600.00', { x: 384, y: 484, size: 12, font: boldFont, color: PDFLib.rgb(0.22, 0.25, 0.72) });
-
-          // Signature Line
-          page.drawText('Authorized Signature: __________________________', { x: 48, y: 390, size: 10, font: regularFont, color: PDFLib.rgb(0.3, 0.35, 0.42) });
-
-          const bytes = await pdfDoc.save();
-          await loadPdfFromBytes(bytes, 'Sample_Invoice_2026.pdf', true);
-          setActiveTool('edit-text');
-          showToast('Sample invoice loaded — tap any text to edit!', 'success');
-        } catch (err) {
-          console.error(err);
-          showToast('Failed to generate sample PDF.', 'error');
-        }
-      }
-
-      // =========================================================================
-      // 11. MOBILE DRAWERS & EVENT WIRING
-      // =========================================================================
-      function openPagesDrawer() {
-        els.pagesDrawer.classList.remove('-translate-x-full');
-        els.mobileDrawerBackdrop.classList.remove('hidden');
-      }
-
-      function closePagesDrawer() {
-        els.pagesDrawer.classList.add('-translate-x-full');
-        els.mobileDrawerBackdrop.classList.add('hidden');
-      }
-
-      function wireAllEvents() {
-        // File opening & drag/drop
-        els.openPdfBtn.addEventListener('click', () => els.pdfFileInput.click());
-        els.heroOpenBtn.addEventListener('click', () => els.pdfFileInput.click());
-        els.loadSampleBtn.addEventListener('click', createSamplePdf);
-        els.heroSampleBtn.addEventListener('click', createSamplePdf);
-        els.closeDocBtn.addEventListener('click', resetWorkspace);
-        els.exportPdfBtn.addEventListener('click', exportEditedPdf);
-
-        els.pdfFileInput.addEventListener('change', async (e) => {
-          const file = e.target.files?.[0];
-          if (!file) return;
-          const buf = await file.arrayBuffer();
-          await loadPdfFromBytes(new Uint8Array(buf), file.name, true);
-          e.target.value = '';
-        });
-
-        els.imageFileInput.addEventListener('change', (e) => {
-          const file = e.target.files?.[0];
-          if (!file) return;
-          const reader = new FileReader();
-          reader.onload = () => {
-            const img = new Image();
-            img.onload = () => {
-              pushUndoState();
-              const maxW = 160;
-              const ratio = img.height / Math.max(1, img.width);
-              const w = Math.min(maxW, img.width);
-              const h = Math.round(w * ratio);
-              const item = {
-                id: uid('img'),
-                type: 'image',
-                x: 60,
-                y: 60,
-                width: Math.round(w),
-                height: Math.max(20, h),
-                imageDataUrl: reader.result,
-              };
-              getPageEdits().push(item);
-              state.selectedId = item.id;
-              setActiveTool('select');
-              renderOverlays();
-              updateInspectorUI();
-              scheduleSessionSave();
-              showToast('Image inserted');
-            };
-            img.src = reader.result;
-          };
-          reader.readAsDataURL(file);
-          e.target.value = '';
-        });
-
-        // Drag & drop PDF onto workspace
-        els.workspaceScroll.addEventListener('dragover', (e) => e.preventDefault());
-        els.workspaceScroll.addEventListener('drop', async (e) => {
-          e.preventDefault();
-          const file = e.dataTransfer?.files?.[0];
-          if (file && file.type === 'application/pdf') {
-            const buf = await file.arrayBuffer();
-            await loadPdfFromBytes(new Uint8Array(buf), file.name, true);
-          }
-        });
-
-        // Tool buttons
-        document.querySelectorAll('.tool-btn').forEach((btn) => {
-          btn.addEventListener('click', () => setActiveTool(btn.dataset.tool));
-        });
-
-        // Undo / Redo
-        els.undoBtn.addEventListener('click', undo);
-        els.redoBtn.addEventListener('click', redo);
-
-        // Navigation & Zoom
-        els.prevPageBtn.addEventListener('click', async () => {
-          if (state.currentPage <= 1) return;
-          state.currentPage--;
-          state.selectedId = null;
-          await renderCurrentPage();
-          updateInspectorUI();
-          scheduleSessionSave();
-        });
-
-        els.nextPageBtn.addEventListener('click', async () => {
-          if (state.currentPage >= state.totalPages) return;
-          state.currentPage++;
-          state.selectedId = null;
-          await renderCurrentPage();
-          updateInspectorUI();
-          scheduleSessionSave();
-        });
-
-        els.zoomOutBtn.addEventListener('click', async () => {
-          state.scale = Math.max(0.35, +(state.scale - 0.15).toFixed(2));
-          await renderCurrentPage();
-          scheduleSessionSave();
-        });
-
-        els.zoomInBtn.addEventListener('click', async () => {
-          state.scale = Math.min(3.0, +(state.scale + 0.15).toFixed(2));
-          await renderCurrentPage();
-          scheduleSessionSave();
-        });
-
-        els.zoomFitBtn.addEventListener('click', async () => {
-          if (!state.pdfJsDoc) return;
-          const page = await state.pdfJsDoc.getPage(state.currentPage);
-          const unscaled = page.getViewport({ scale: 1 });
-          const availW = Math.max(260, els.workspaceScroll.clientWidth - 36);
-          state.scale = Math.max(0.4, Math.min(2.2, +(availW / unscaled.width).toFixed(2)));
-          await renderCurrentPage();
-          scheduleSessionSave();
-        });
-
-        els.rotatePageBtn.addEventListener('click', rotateCurrentPage);
-        els.deletePageBtn.addEventListener('click', deleteCurrentPage);
-
-        // Mobile pages drawer
-        els.togglePagesDrawerBtn.addEventListener('click', openPagesDrawer);
-        els.closePagesDrawerBtn.addEventListener('click', closePagesDrawer);
-        els.mobileDrawerBackdrop.addEventListener('click', closePagesDrawer);
-
-        // Deselect when clicking empty workspace background
-        els.workspaceScroll.addEventListener('pointerdown', (e) => {
-          if (e.target === els.workspaceScroll) {
-            state.selectedId = null;
-            finishAllInlineEdits();
-            renderOverlays();
-            updateInspectorUI();
-          }
-        });
-        els.workspaceScroll.addEventListener('scroll', positionMobileContextMenu);
-        window.addEventListener('resize', positionMobileContextMenu);
-
-        // Pen & Whiteout default settings
-        document.querySelectorAll('.pen-swatch').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            state.penColor = btn.dataset.penColor;
-            els.penColorInput.value = state.penColor;
-          });
-        });
-        els.penColorInput.addEventListener('input', (e) => {
-          state.penColor = e.target.value;
-        });
-        els.penWidthInput.addEventListener('input', (e) => {
-          state.penWidth = parseFloat(e.target.value) || 2.5;
-          els.penWidthLabel.textContent = `${state.penWidth}px`;
-        });
-
-        document.querySelectorAll('.mask-preset').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            state.defaultMaskColor = btn.dataset.maskPreset;
-            els.defaultMaskColorInput.value = state.defaultMaskColor;
-          });
-        });
-        els.defaultMaskColorInput.addEventListener('input', (e) => {
-          state.defaultMaskColor = e.target.value;
-        });
-
-        // Desktop Inspector property bindings
-        els.duplicateSelectedBtn.addEventListener('click', duplicateSelectedItem);
-        els.deleteSelectedBtn.addEventListener('click', deleteSelectedItem);
-
-        els.propTextContent.addEventListener('input', (e) => {
-          mutateSelectedItem((item) => {
-            item.text = e.target.value;
-          }, false);
-        });
-        els.propFontFamily.addEventListener('change', (e) => {
-          mutateSelectedItem((item) => {
-            item.fontFamily = e.target.value;
-          });
-        });
-        els.propFontSize.addEventListener('input', (e) => {
-          const val = parseInt(e.target.value, 10);
-          if (val >= 6 && val <= 144) {
-            mutateSelectedItem((item) => {
-              item.fontSize = val;
-            }, false);
-          }
-        });
-        els.propBoldBtn.addEventListener('click', () => {
-          mutateSelectedItem((item) => {
-            item.bold = !item.bold;
-          });
-        });
-        els.propItalicBtn.addEventListener('click', () => {
-          mutateSelectedItem((item) => {
-            item.italic = !item.italic;
-          });
-        });
-        els.propTextColor.addEventListener('input', (e) => {
-          mutateSelectedItem((item) => {
-            item.color = e.target.value;
-          }, false);
-        });
-        els.propBgColor.addEventListener('input', (e) => {
-          mutateSelectedItem((item) => {
-            item.bgColor = e.target.value;
-            item.bgEnabled = true;
-          }, false);
-        });
-        els.propBgEnabled.addEventListener('change', (e) => {
-          mutateSelectedItem((item) => {
-            item.bgEnabled = e.target.checked;
-          });
-        });
-        els.propBoxColor.addEventListener('input', (e) => {
-          mutateSelectedItem((item) => {
-            if (item.type === 'whiteout') item.fillColor = e.target.value;
-            else item.color = e.target.value;
-          }, false);
-        });
-
-        [
-          [els.propPosX, 'x'],
-          [els.propPosY, 'y'],
-          [els.propWidth, 'width'],
-          [els.propHeight, 'height'],
-        ].forEach(([input, prop]) => {
-          input.addEventListener('input', (e) => {
-            const val = parseInt(e.target.value, 10);
-            if (!Number.isNaN(val)) {
-              mutateSelectedItem((item) => {
-                item[prop] = prop === 'width' || prop === 'height' ? Math.max(8, val) : Math.max(0, val);
-              }, false);
-            }
-          });
-        });
-
-        // Mobile Context Menu actions
-        els.mCtxEditBtn.addEventListener('click', () => {
-          const item = getSelectedItem();
-          if (item && item.type === 'text') {
-            pushUndoState();
-            item.isEditingInline = true;
-            renderOverlays();
-            updateInspectorUI();
-          } else {
-            setActiveTool('edit-text');
-          }
-        });
-        els.mCtxCopyBtn.addEventListener('click', duplicateSelectedItem);
-        els.mCtxCutBtn.addEventListener('click', () => {
-          const item = getSelectedItem();
-          if (!item) return;
-          state.clipboardItem = JSON.parse(JSON.stringify(item));
-          deleteSelectedItem();
-          showToast('Cut to clipboard');
-        });
-        els.mCtxFormatBtn.addEventListener('click', () => {
-          els.mobileFormatSheet.classList.toggle('hidden');
-        });
-        els.mCtxIncSizeBtn.addEventListener('click', () => adjustSelectedFontSize(2));
-        els.mCtxDecSizeBtn.addEventListener('click', () => adjustSelectedFontSize(-2));
-        els.mCtxDeleteBtn.addEventListener('click', deleteSelectedItem);
-
-        // Mobile Quick Thumb Bar actions
-        els.mQuickFontSelect.addEventListener('change', (e) => {
-          mutateSelectedItem((item) => {
-            item.fontFamily = e.target.value;
-          });
-        });
-        els.mQuickSizeIncBtn.addEventListener('click', () => adjustSelectedFontSize(1));
-        els.mQuickSizeDecBtn.addEventListener('click', () => adjustSelectedFontSize(-1));
-        els.mQuickColorInput.addEventListener('input', (e) => {
-          mutateSelectedItem((item) => {
-            if (item.type === 'whiteout') item.fillColor = e.target.value;
-            else item.color = e.target.value;
-          }, false);
-        });
-        els.mQuickMoreBtn.addEventListener('click', () => {
-          els.mobileFormatSheet.classList.toggle('hidden');
-        });
-        els.mQuickDeleteBtn.addEventListener('click', deleteSelectedItem);
-
-        // Mobile Format Sheet controls
-        els.closeMobileFormatSheetBtn.addEventListener('click', () => {
-          els.mobileFormatSheet.classList.add('hidden');
-        });
-        els.mSheetFontFamily.addEventListener('change', (e) => {
-          mutateSelectedItem((item) => {
-            item.fontFamily = e.target.value;
-          });
-        });
-        els.mSheetBoldBtn.addEventListener('click', () => {
-          mutateSelectedItem((item) => {
-            item.bold = !item.bold;
-          });
-        });
-        els.mSheetItalicBtn.addEventListener('click', () => {
-          mutateSelectedItem((item) => {
-            item.italic = !item.italic;
-          });
-        });
-        els.mSheetTextColor.addEventListener('input', (e) => {
-          mutateSelectedItem((item) => {
-            item.color = e.target.value;
-          }, false);
-        });
-        els.mSheetBgColor.addEventListener('input', (e) => {
-          mutateSelectedItem((item) => {
-            item.bgColor = e.target.value;
-            item.bgEnabled = true;
-          }, false);
-        });
-        els.mSheetBgEnabled.addEventListener('change', (e) => {
-          mutateSelectedItem((item) => {
-            item.bgEnabled = e.target.checked;
-          });
-        });
-        els.mSheetBoxColor.addEventListener('input', (e) => {
-          mutateSelectedItem((item) => {
-            if (item.type === 'whiteout') item.fillColor = e.target.value;
-            else item.color = e.target.value;
-          }, false);
-        });
-
-        // Mobile Bottom Strip actions
-        els.mBarFormatBtn.addEventListener('click', () => {
-          if (!getSelectedItem()) {
-            showToast('Tap an element on the PDF first');
-            return;
-          }
-          els.mobileFormatSheet.classList.toggle('hidden');
-        });
-        els.mBarFontBtn.addEventListener('click', () => {
-          if (!getSelectedItem()) {
-            showToast('Tap a text box first');
-            return;
-          }
-          els.mobileFormatSheet.classList.remove('hidden');
-          els.mSheetFontFamily.focus();
-        });
-        els.mBarIncSizeBtn.addEventListener('click', () => adjustSelectedFontSize(2));
-        els.mBarDecSizeBtn.addEventListener('click', () => adjustSelectedFontSize(-2));
-        els.mBarKeyboardBtn.addEventListener('click', () => {
-          const item = getSelectedItem();
-          if (item && item.type === 'text') {
-            pushUndoState();
-            item.isEditingInline = true;
-            renderOverlays();
-            updateInspectorUI();
-          } else {
-            setActiveTool('add-text');
-            showToast('Tap anywhere on the page to type');
-          }
-        });
-
-        // Global Keyboard Shortcuts
-        window.addEventListener('keydown', (e) => {
-          const tag = document.activeElement?.tagName;
-          const isTyping =
-            tag === 'INPUT' ||
-            tag === 'TEXTAREA' ||
-            tag === 'SELECT' ||
-            document.activeElement?.isContentEditable;
-
-          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !isTyping) {
-            e.preventDefault();
-            if (e.shiftKey) redo();
-            else undo();
-            return;
-          }
-          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !isTyping) {
-            e.preventDefault();
-            redo();
-            return;
-          }
-
-          if (isTyping) return;
-
-          if (e.key === 'Delete' || e.key === 'Backspace') {
-            if (getSelectedItem()) {
-              e.preventDefault();
-              deleteSelectedItem();
-            }
-          } else if (e.key === 'Escape') {
-            state.selectedId = null;
-            finishAllInlineEdits();
-            renderOverlays();
-            updateInspectorUI();
-          } else if (e.key.toLowerCase() === 'v') {
-            setActiveTool('select');
-          } else if (e.key.toLowerCase() === 'e') {
-            setActiveTool('edit-text');
-          } else if (e.key.toLowerCase() === 't') {
-            setActiveTool('add-text');
-          } else if (e.key.toLowerCase() === 'w') {
-            setActiveTool('whiteout');
-          } else if (e.key.toLowerCase() === 'd') {
-            setActiveTool('draw');
-          }
-        });
-      }
-
-      // =========================================================================
-      // 12. BOOTSTRAP
-      // =========================================================================
-      async function init() {
-        populateFontSelects();
-        setupStageCanvasInteractions();
-        wireAllEvents();
-        setActiveTool('select');
-        await restoreSessionSnapshot();
-      }
-
-      init();
-    })();
-  </script>
+    }
+    const blob = new Blob([await doc.save()], { type: 'application/pdf' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = S.name.replace(/\.pdf$/i, '') + '_edited.pdf'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000); dirty = false;
+    toast(fallback ? `Exported. ${fallback} text line(s) were covered rather than removed (complex PDF).` : 'Edited PDF downloaded!', 'success');
+  } catch (e) { console.error(e); toast('Export failed — see the console for details.', 'error'); }
+  $('exp').disabled = false;
+}
+
+async function samplePdf() {
+  const d = await PDFLib.PDFDocument.create(), p = d.addPage([612, 792]), B = await d.embedFont(PDFLib.StandardFonts.HelveticaBold), R = await d.embedFont(PDFLib.StandardFonts.Helvetica), c = PDFLib.rgb;
+  p.drawRectangle({ x: 48, y: 700, width: 516, height: 44, color: c(.11, .16, .28) });
+  p.drawText('ACME DESIGN STUDIO LLC', { x: 64, y: 717, size: 13, font: B, color: c(1, 1, 1) });
+  p.drawText('INVOICE #INV-2026-084', { x: 398, y: 717, size: 11, font: B, color: c(.78, .84, 1) });
+  [['Billed To:', 48, 664, 10, R], ['Jordan Rivera - Horizon Tech Corp', 48, 648, 11, B], ['742 Evergreen Terrace, Suite 400', 48, 632, 10, R], ['Issue Date: December 5, 2026', 392, 656, 10, R], ['Due Date: December 19, 2026', 392, 640, 10, R],
+   ['Brand Identity & Design System Package', 58, 560, 11, R], ['$2,400.00', 492, 560, 11, B], ['Interactive Prototype & Responsive Assets', 58, 534, 11, R], ['$1,200.00', 492, 534, 11, B], ['TOTAL DUE: $3,600.00', 384, 484, 12, B]]
+    .forEach(([t, x, y, s, f]) => p.drawText(t, { x, y, size: s, font: f, color: c(.1, .12, .18) }));
+  await load(await d.save(), 'Sample_Invoice.pdf'); setTool('edit'); toast('Sample loaded — click any text to edit it.', 'success');
+}
+
+/* ---------- wiring ---------- */
+function wire() {
+  const pick = () => $('pdfIn').click();
+  $('open').onclick = $('o2').onclick = pick; $('sample').onclick = $('s2').onclick = samplePdf; $('close').onclick = closeDoc; $('exp').onclick = exportPdf;
+  $('pdfIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await load(new Uint8Array(await f.arrayBuffer()), f.name); };
+  $('ws').ondragover = e => e.preventDefault();
+  $('ws').ondrop = async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && f.type === 'application/pdf') await load(new Uint8Array(await f.arrayBuffer()), f.name); else toast('Please drop a PDF file.', 'error'); };
+  $('imgIn').onchange = e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => { const im = new Image(); im.onload = () => { push(); const w = Math.min(160, im.width); const it = { id: uid('i'), type: 'image', x: 60, y: 60, w, h: Math.max(20, Math.round(w * im.height / im.width)), data: r.result }; edits().push(it); S.sel = it.id; setTool('select'); overlays(); ui(); }; im.src = r.result; };
+    r.readAsDataURL(f);
+  };
+  document.querySelectorAll('#tools .btn').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+  $('undo').onclick = () => travel(S.undo, S.redo); $('redo').onclick = () => travel(S.redo, S.undo);
+  const go = async p => { S.page = p; S.sel = null; await render(); };
+  $('prev').onclick = () => S.page > 1 && go(S.page - 1); $('next').onclick = () => S.page < S.n && go(S.page + 1);
+  const zoom = async v => { S.scale = Math.max(.35, Math.min(3, +v.toFixed(2))); await render(); };
+  $('zo').onclick = () => zoom(S.scale - .15); $('zi').onclick = () => zoom(S.scale + .15); $('fit').onclick = fit;
+  $('stage').addEventListener('pointerdown', e => { if (!e.target.closest('.ov') && S.sel) { S.sel = null; overlays(); ui(); } });
+  $('penC').oninput = e => S.pen = e.target.value; $('penW').oninput = e => S.penW = +e.target.value; $('maskC').oninput = e => S.mask = e.target.value;
+  $('fFont').onchange = e => change(i => i.font = e.target.value);
+  $('fSize').oninput = e => { const v = +e.target.value; if (v >= 6 && v <= 144) change(i => { i.fs = v; i.h = Math.max(i.h, Math.round(v * 1.25)); }, false); };
+  $('fSize').onchange = () => push();
+  $('fB').onclick = () => change(i => i.bold = !i.bold); $('fI').onclick = () => change(i => i.italic = !i.italic);
+  $('fText').oninput = e => change(i => i.color = e.target.value, false);
+  $('fFill').oninput = e => change(i => { i.bg = e.target.value; i.bgOn = true; }, false);
+  $('fFillOn').onchange = e => change(i => i.bgOn = e.target.checked);
+  $('fColor').oninput = e => change(i => i.color = e.target.value, false);
+  $('fEdit').onclick = () => { const i = selItem(); if (i) startEdit(i); };
+  $('fAddFont').onclick = () => $('fontIn').click();
+  $('fontIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await addFont(f); };
+  $('fDup').onclick = dup; $('fDel').onclick = removeSel;
+  addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+  addEventListener('keydown', e => {
+    const a = document.activeElement, typing = a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable);
+    if (typing) return;
+    const k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'y')) { e.preventDefault(); (k === 'y' || e.shiftKey) ? $('redo').click() : $('undo').click(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if ((k === 'delete' || k === 'backspace') && S.sel) { e.preventDefault(); removeSel(); }
+    else if (k === 'escape') { S.sel = null; overlays(); ui(); }
+    else if (S.pdf) { const m = { v: 'select', e: 'edit', t: 'add', w: 'mask', d: 'draw', i: 'image' }[k]; if (m) { e.preventDefault(); setTool(m); } }
+  });
+}
+
+wire(); gestures(); setTool('select'); hist(); ui();
+})();
+</script>
 </body>
 </html>
