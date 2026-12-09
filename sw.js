@@ -1,4 +1,4 @@
-const V = 'pdfstudio-v3';
+const V = 'pdfstudio-v6';
 const SHELL = ['./', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(V)
